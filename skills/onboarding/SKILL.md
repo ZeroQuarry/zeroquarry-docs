@@ -1,6 +1,6 @@
 ---
 name: onboarding
-description: Use when the ZeroQuarry account looks brand new (list_projects returns nothing) or the user asks to get started, set up ZeroQuarry, connect their repositories, or run their first scan. Walks connectivity, project and first-scan setup, tier limits and cost, and points at the right next steps (credentials, recurring scans, team delivery).
+description: Use when the account has not run a scan yet (the server is advertising the get_started tool), or the user asks to get started, set up ZeroQuarry, connect their repositories, or run their first scan. Walks connectivity, project and first-scan setup, tier limits and cost, and points at the right next steps (credentials, recurring scans, team delivery).
 ---
 
 # Getting started with ZeroQuarry
@@ -12,11 +12,9 @@ little else as possible until they ask for it.
 
 ## 1. Confirm what's here
 
-- `list_scans` — an account with no scans yet is brand-new (every
-  account gets a default project at signup, so an empty project list
-  proves nothing). On a brand-new account, `get_started` returns the
-  tailored first-scan plan. Don't inventory further; there is nothing
-  to find yet.
+- `get_started` — while the account has never run a scan, the server
+  advertises this tool; it returns the tailored first-scan plan. Its
+  presence in the tool list is the brand-new-account signal.
 - `get_account` — check the tier before promising anything: the OSS
   tier is public-repositories-only with a small monthly run allowance;
   a trial has 30 days and a wider license. Tell the user which one

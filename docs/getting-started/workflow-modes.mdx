@@ -4,17 +4,17 @@ title: Choose your workflow mode
 sidebar_position: 2
 ---
 
-Workflow mode controls how much scan configuration ZeroQuarry shows by default.
-It changes the setup experience, not the scan types, account entitlements, or
-underlying security pipeline.
+Workflow mode controls how much scan configuration ZeroQuarry shows by default,
+and where a first sign-in takes you. It changes the setup experience, not the
+scan types, account entitlements, or underlying security pipeline.
 
 Account owners choose a mode during first sign-in. You can change it later from
 **Profile** without changing historical scans.
 
-![ZeroQuarry onboarding with Guided scan, Security research, and AppSec triage workflow modes.](/img/screenshots/workflow-mode-onboarding.png)
+![ZeroQuarry onboarding with Guided scan, AppSec triage, Security research, and Vibe coder workflow modes.](/img/screenshots/workflow-mode-onboarding.png)
 
-_Workflow mode changes the amount of configuration shown during scan setup. It
-does not add or remove scan types._
+_Workflow mode changes the amount of configuration shown during scan setup, and
+where you land after setup. It does not add or remove scan types._
 
 ## Compare the modes
 
@@ -23,6 +23,7 @@ does not add or remove scan types._
 | Guided scan | Teams that want a short, recommended path | Keeps model, cost, and most review controls out of the main flow. Account and platform defaults still apply. |
 | AppSec triage | Security teams reviewing and routing findings | Keeps review-oriented controls visible while relying on account defaults for most model and cost choices. |
 | Security research | Operators who need per-scan control | Exposes model stages, review options, step budgets, artifact settings, and other advanced controls. |
+| Vibe coder | Developers who work inside a coding agent (Claude Code, Cursor, Codex, and other MCP clients) | Same minimal controls as Guided scan. After the picker, you land on the agent setup page instead of the dashboard. |
 
 Hidden does not mean disabled. For example, a guided scan can include
 independent adversarial review when the account is entitled and that review is
@@ -36,6 +37,26 @@ Choose **Guided scan** when:
 - most scans should use the same reviewed defaults
 - occasional operators should not need to understand model-stage selection
 - the target and intended outcome matter more than tuning the pipeline
+
+Choose **Vibe coder** when:
+
+- your coding agent is where you work, and the console is a place to review
+  results rather than to launch them
+- you would rather tell the agent "scan this" than fill in a scan form
+- you want the first scan to happen from your editor, with the agent following
+  the setup plan for you
+
+Choosing Vibe coder takes you to the **MCP server** page, which shows the setup
+command for your agent, what the sign-in consent screen asks for, and the one
+sentence to give your agent once it is connected: reconnect, then invoke
+`get_started`. Nothing installs on your machine. The agent adds the server to
+its own configuration and opens a browser sign-in; you approve it. See
+[Connect your coding agent](/connect).
+
+The console keeps working the same way in Vibe coder mode. It is the place to
+read reports, review findings, and manage the account — you just are not sent
+there first. If you followed a link to a specific page before signing in, you
+still land on that page.
 
 Choose **AppSec triage** when:
 

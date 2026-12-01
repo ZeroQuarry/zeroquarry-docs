@@ -212,7 +212,7 @@ const screenshotTargets = [
   {
     name: "workflow-mode-onboarding",
     path: "/onboarding/usage-mode",
-    description: "Guided, AppSec, and Security Research workflow-mode selection",
+    description: "Guided, AppSec triage, Security research, and Vibe coder workflow-mode selection",
   },
   {
     name: "email-triage",

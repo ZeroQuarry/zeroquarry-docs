@@ -80,14 +80,14 @@ key, so a key with all three behaves exactly like the user who minted it.
 
 The mechanics differ slightly per client. The URL is the same.
 
-Claude Code:
+Claude Code — the browser sign-in is the default path, so no key goes in the
+config file:
 
 ```bash
-claude mcp add --transport http zeroquarry https://mcp.zeroquarry.com/ \
-  --header "Authorization: Bearer zq_..."
+claude mcp add --transport http zeroquarry https://mcp.zeroquarry.com/
 ```
 
-Cursor (`.cursor/mcp.json`):
+Cursor (`.cursor/mcp.json`) has no browser sign-in, so it needs an API key:
 
 ```json
 {
@@ -113,9 +113,11 @@ advance — add the URL and the sign-in prompt appears. The
 clients it can detect (Claude Code, Cursor, Codex, and Claude Desktop); for
 anything else, adding the URL by hand is the whole procedure.
 
-Leave the `Authorization` header out if you would rather not keep a
-long-lived key in the client's configuration file. A client that supports the
-browser sign-in gets a refreshable token that way.
+If your client has no browser sign-in, or you would rather not depend on one,
+mint a key on your **Profile** page with the `mcp` and `read` scopes (add
+`scans:write` if the agent should also launch scans) and pass it as a bearer
+token. A client that supports the browser sign-in gets a refreshable token
+instead, and no long-lived key sits in the configuration file.
 
 ## What the consent screen says
 
@@ -150,12 +152,19 @@ Once the client is connected, the next thing is to make the connection prove
 itself. Call `list_projects` with no arguments — it is a cheap connectivity
 check.
 
-An empty result on a sign-in that just worked means a **brand-new account**:
-the first sign-in creates one. The server then advertises the `get_started`
-tool, which returns a tailored plan for this account — what to ask the user,
-how to launch and follow the first scan, the tier limits that apply, and
-where the depth lives in the skills pack. The plan is composed server-side
-from the account's real tier and state.
+A sign-in that just worked on a **brand-new account** is not proved by an empty
+result there: the first sign-in creates the account together with a default
+project, so `list_projects` already returns one item. The reliable signal is
+the `get_started` tool itself. The server advertises it only until the account
+has run its first scan, and it returns a tailored plan for this account — what
+to ask the user, how to launch and follow the first scan, the tier limits that
+apply, and where the depth lives in the skills pack. The plan is composed
+server-side from the account's real tier and state.
+
+If you picked the **Vibe coder** workflow mode, the console's MCP server page
+walks a human through the same steps: the setup command for each client, what
+the consent screen asks for, and the sentence to give the agent once it is
+connected.
 
 The `onboarding` skill is the depth behind `get_started` for clients that can
 read the pack.
