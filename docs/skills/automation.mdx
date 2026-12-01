@@ -41,11 +41,17 @@ account into read-only — surface that clock when recommending cadence.
 ## Scheduled (recurring) scans
 
 A schedule attaches to a scan *lineage* — the original scan plus its
-future re-scans. The scheduler pulls the repository, diffs against the
-last run, and fires a re-scan only when git HEAD has moved; otherwise it
-records a "skipped: nothing changed" fire. Every real fire consumes
-security run units — agree the cadence with the user before creating
-anything.
+future re-scans. Each fire runs a change check where the code lives —
+a runner asks each git remote what its HEAD points at now (same
+credentials a clone would use, no checkout needed) and compares with
+the commit the last scan recorded. Only when a target moved does a
+re-scan fire; for a subdirectory-scoped or `update_diff` lineage the
+check also lists what changed, and unrelated churn outside the scope
+stays a "skipped: nothing changed" fire. A check that cannot judge —
+host unreachable, credential rejected — records a `failed` fire the
+operator is notified about, never a silent skip. Every real re-scan
+consumes security run units — agree the cadence with the user before
+creating anything.
 
 Prerequisite: a completed source scan to anchor the lineage.
 
