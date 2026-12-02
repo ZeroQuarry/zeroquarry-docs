@@ -40,12 +40,14 @@ You read back the verified findings and reports.
   means the key has the `mcp` scope but is missing `read` or `scans:write`.
   Never ask the user to paste the key into chat; keys belong in client
   configuration.
-- `list_projects` with no arguments is a cheap connectivity check. An
-  empty result on a sign-in that just worked means a brand-new account
-  (first sign-in creates one): the server then advertises the
-  `get_started` tool — call it for the tailored first-scan plan. The
-  `onboarding` skill walks the user through it when this account serves
-  that skill (the skill list is the source of truth).
+- `list_projects` with no arguments is a cheap connectivity check. A
+  brand-new account is not proved by an empty result: first sign-in
+  creates the account together with a default project, so one project
+  back is expected. The reliable signal is `get_started` itself — the
+  server advertises that tool only until the account has run its first
+  scan, so seeing it in the tool list means call it for the tailored
+  first-scan plan. The `onboarding` skill walks the user through it when
+  this account serves that skill (the skill list is the source of truth).
 - `get_account` returns this account's tier, what it licenses (binary,
   remote, POC generation, auto-fix, disclosures), usage against the
   security-run cap, and the trial clock. Call it once per session:
@@ -65,7 +67,7 @@ You read back the verified findings and reports.
 | Work the verdicts | `record_finding_verdict` with the user's explicit confirmation — `validated` (accept), `disputed` (reject; reason required), `mitigated`, `accepted_risk`, `archived`; the console shows the same record |
 | Full report | `get_report` (markdown; confidence floor, section subset) |
 | Find prior work | `list_projects` / `get_project`, `list_scans`, `search`; `create_project` when a new project is needed |
-| Check pinned dependencies for known vulnerabilities (free, instant) | `get_dependency_watch` — open advisories + KEV matches answered from the background sweep's cache; not tier-gated and consumes no security run units. The `outdated-dependencies` skill has the full read-and-fix flow when the account serves it |
+| Check pinned dependencies for known vulnerabilities (free, instant) | `get_dependency_watch` — live advisories (pending or scan-validated) + KEV matches answered from the background sweep's cache, with each advisory's `fix_state` (fix staged / PR open / merged / declined) and the account's per-lineage automation levels (`autonomy`); not tier-gated and consumes no security run units. The `outdated-dependencies` skill has the full read-and-fix flow when the account serves it |
 | Stop a run | `cancel_scan` |
 
 ## Scan modes

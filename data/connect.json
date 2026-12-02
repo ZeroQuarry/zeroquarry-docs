@@ -49,8 +49,8 @@
     "Approval grants a token scoped to what the screen listed, and it is per user and per client: approving in one client does not approve another. The consent follows your account, so deactivating the user or changing their role narrows what the client can do on its next request."
   ],
   "nextInstruction": "Reconnect, then invoke `get_started`.",
-  "nextProse": "The `get_started` tool returns a plan tailored to this account: whether it is fresh or existing, the tier limits that apply, how to launch and follow the first scan, and where the depth lives in the skills pack. On a brand-new account, the plan is the whole first scan. If the client reports no projects, that is the sign of a new account — the first sign-in creates one.",
-  "firstCheck": "If you want a cheap connectivity check before anything else, call `list_projects` with no arguments.",
+  "nextProse": "The `get_started` tool returns a plan tailored to this account: the tier limits that apply, how to launch and follow the first scan, and where the depth lives in the skills pack. The server advertises it only until the account has run its first scan — so seeing it in `tools/list` is itself the sign of a new account. Do not use `list_projects` to tell: the first sign-in creates the account together with a default project, so a brand-new account already returns one project.",
+  "firstCheck": "If you want a cheap connectivity check before anything else, call `list_projects` with no arguments — one project back on a brand-new account is expected.",
   "skills": [
     "The server serves a skills pack: `skills/list` and `skills/get` for clients that declare the `io.modelcontextprotocol/skills` extension, and the `list_skills` / `load_skill` tools for clients that do not.",
     "A skill is an Agent Skills document that teaches the agent how to drive ZeroQuarry — how to run a security review, how to check for outdated dependencies, how to do a remote or binary scan."
