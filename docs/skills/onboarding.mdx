@@ -79,6 +79,15 @@ little else as possible until they ask for it.
   never ask for those values in chat.
 - **Dependency questions** ("is this package safe to add?"): the
   `slopsquatting` skill.
+- **Team practices** (an owner or admin signed in over OAuth): which
+  skills and SDLC practices their agents are served, and the ticketing,
+  secrets-manager and CI slots they are written for, are set from here —
+  read them with `get_skill_settings`, change them only on the user's
+  explicit request (`set_sdlc_practices`, `set_skill_slot`,
+  `set_skill_enabled`).
+- **Compliance** (only when the user raises SOC 2, ISO 27001, an audit,
+  or their security policy): the `compliance-policy` skill sets up the
+  org's agent policy from here and checks the team follows it.
 
 ## 4. Where the numbers live
 

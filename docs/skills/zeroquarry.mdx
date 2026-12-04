@@ -85,6 +85,8 @@ You read back the verified findings and reports.
 | Check a repo is cloneable before scanning | `check_repo_access` with `git_urls` — the access path covering each, and the exact next step for the user when one is missing |
 | Analyze an APK, firmware image, or other artifact | `create_scan` with `mode: binary` and base64 `uploads` (see Scan modes) |
 | Test a live target you are authorized to test ("DAST"-like) | `create_scan` with `mode: remote`, `url`, and `authorized: true` (see Scan modes) |
+| Re-run an existing scan (e.g. the one behind a report link) | `rescan_scan` — a new version in the same lineage that rechecks the parent's findings; optionally on a different `model` / `model_review` (see Comparing models) |
+| See or pick the models this account can scan with | `list_models` — id, display name, and which stages each is the default for. `create_scan` and `rescan_scan` take either the id or the display name |
 | Check scan progress | `get_scan`, `get_scan_logs` |
 | Read results | `get_findings` (severity-ordered, with counts, each with its `human_state`), `get_finding` for one finding's evidence and remediation, `get_poc_artifact` for a proof-of-concept text |
 | Work the verdicts | `record_finding_verdict` with the user's explicit confirmation — `validated` (accept), `disputed` (reject; reason required), `mitigated`, `accepted_risk`, `archived`; the console shows the same record |
@@ -135,6 +137,28 @@ Boundary conditions, all enforced server-side:
   Only scan targets the user owns or is authorized to test; never help
   circumvent these checks.
 
+## Comparing models
+
+To compare coordinator models on the same code, for example "re-run the
+scan behind this report once with GLM 5.3 and once with GLM 5.4":
+
+1. `list_models` to confirm the names the user gave match models this
+   account can use. If a name is ambiguous or missing, show the user the
+   choices instead of guessing.
+2. Call `rescan_scan` once per model, with the report's scan as `scan_id`
+   (a pasted console link such as `…/reports/<scan_id>/summary` works as
+   is) and the model's display name or id as `model`. Give each run a
+   name that says which model it is on. Each call is a separate scan and
+   spends the account's security run units, so confirm the spend with
+   the user first. Repeating a call for a model that is already running
+   returns that scan (`dispatch: dedup`) instead of launching another.
+3. Poll each scan as in Running a scan below. Then compare them with
+   `get_findings` on each, keeping severity and confidence exactly as
+   reported.
+
+Both children default to `rescan_mode: fresh`, a new clone of the same
+repository, so they scan the same commit when launched together.
+
 ## Repository and target access
 
 Private repositories and authenticated remote targets are configured by
@@ -176,7 +200,8 @@ confirm.
    is the cheap option when a full assessment is more than the
    question needs. `create_scan` dispatches fresh (an overlapping
    in-flight run dedups to the existing scan) — for a repository
-   scanned before, the cheaper repeat scan is the REST API's delta
+   scanned before, `rescan_scan` re-runs a specific earlier scan in
+   its lineage, and the cheaper repeat scan is the REST API's delta
    dispatch (`auto_delta`) or a schedule; the `security-review` skill
    has that depth when the account serves it.
 2. Call `create_scan` — it returns a `scan_id` immediately.
@@ -233,3 +258,4 @@ or work from the tools, never route around the boundary.
 | `outdated-dependencies` | Known-vulnerable pinned dependencies — the free advisory + KEV read, freshness framing, and the fix path (bump the pin, re-scan) |
 | `automation` | Recurring/scheduled scans, CI scanning (GitHub Actions), Slack/Jira/Linear/ServiceNow/email-triage setup |
 | `security-hygiene` | Secure-coding guidance for the code the agent itself writes — no scan needed |
+| `compliance-policy` | SOC 2 / ISO 27001 / audit / "our security policy" — set up the org's agent policy in-session (framework, suggested values or their own, one reviewed approval), then check adherence and seal the evidence |

@@ -97,6 +97,7 @@ module.exports = {
                 "skills/security-hygiene",
                 "skills/automation",
                 "skills/rest-api",
+                "skills/compliance-policy",
               ],
             },
             "workflows/mcp-webhooks",
