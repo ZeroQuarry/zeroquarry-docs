@@ -279,6 +279,19 @@ separate from the per-scan allocation.
 Tell your target's security team to expect traffic to these domains — see
 [Scan infrastructure domains](/security/scan-infrastructure).
 
+## TLS posture and key exchange
+
+Before the agents start, ZeroQuarry probes TLS on the entry port and on any
+swept port that is TLS by convention, and grades protocols, cipher suites, key
+groups, the certificate, and the **key exchange** the endpoint actually
+negotiated — including whether it chose a hybrid post-quantum group such as
+X25519MLKEM768. These measurements are leads for the agents, not findings. A
+classical key exchange is graded as a warning and, if recorded, as low-severity
+hardening; an endpoint that could not be measured is never counted as clean.
+
+Read [Cryptography and post-quantum checks](/scans/cryptography-checks) for the
+verdicts and how to fix a classical result.
+
 ## Scan settings
 
 The **Review** step exposes focus, model, coordinator-budget, Batch API,

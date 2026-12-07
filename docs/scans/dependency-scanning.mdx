@@ -119,6 +119,16 @@ The tool's fix path is the direct one: bump the pin to the advisory's
 `fixed_version` and rescan. Patch generation and auto-fix pull requests
 stay in the console, where the scan and its patches live.
 
+## Post-quantum readiness of runtimes and libraries
+
+The same stage compares the runtimes and TLS libraries your project pins — Go,
+Node.js, rustls, and OpenSSL vendored into Rust builds — against a cited
+support catalog, and lists which are too old to prefer a hybrid post-quantum
+key exchange by default, which are new enough, and which could not be
+evaluated. It needs no network, so it still runs when the advisory service is
+down. Read
+[Cryptography and post-quantum checks](/scans/cryptography-checks#runtime-and-library-readiness-source-scans).
+
 ## When the advisory service is down
 
 The stage **fails open** and the scan continues, unless the account requires it

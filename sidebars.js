@@ -25,6 +25,7 @@ module.exports = {
         "use-cases/inbound-report-triage",
         "use-cases/triage-to-remediation",
         "use-cases/customer-assurance",
+        "use-cases/post-quantum-readiness",
         "use-cases/external-disclosure",
       ],
     },
@@ -42,6 +43,7 @@ module.exports = {
         "scans/dependency-scanning",
         "scans/infrastructure-as-code",
         "scans/ai-surface",
+        "scans/cryptography-checks",
       ],
     },
     {

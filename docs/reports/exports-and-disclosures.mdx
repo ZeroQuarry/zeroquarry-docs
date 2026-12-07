@@ -63,6 +63,37 @@ of the exported copy, which is the point: the file a customer or auditor
 reads states its own limits. On-screen versions of the same notices link to
 the audit log; the exported ones travel with the document.
 
+## Focused reports
+
+A report export is a view of the findings. A **focused report** is a PDF about
+one part of the scan instead. To download one, open the scan's report, choose
+**Share** → **A report for a person**, and on the **Delivery** step tick it
+under **Focused reports**. A focused report can be downloaded on its own or
+bundled with the report formats in the same zip.
+
+| Focused report | What it covers |
+| --- | --- |
+| Cryptography report | The key exchange each endpoint negotiated, the runtimes and libraries too old to prefer a post-quantum one, and where code and infrastructure use cryptography a quantum computer would break — with a plain-language summary and the next fix for each item. See [Cryptography and post-quantum checks](/scans/cryptography-checks#the-cryptography-report). |
+| Component inventory report | Every dependency the scan pinned: counts by ecosystem, the license distribution, and known advisories, as a readable SBOM. See [Dependency scanning](/scans/dependency-scanning). |
+| AI surface report | The models, providers and agent configuration the product references and delegates to. See [AI surface analysis](/scans/ai-surface). |
+
+Each one is a cover, a visual summary, tabular listings, and a note on how the
+data was gathered. Things to know before sending one:
+
+- **They describe the whole scan.** The findings scope and quality filters you
+  chose for the report formats do not narrow a focused report, and the
+  confirmation step says so.
+- **Findings appear as counts by severity only** — no titles or write-ups — so
+  a focused report never carries finding detail past the **Include detailed
+  findings** control.
+- **The AI surface report prints file paths**, never source lines or
+  configuration snippets.
+- **Unavailable reports are shown disabled, with the reason**, rather than
+  producing an empty PDF — for example a Cryptography report for a scan that
+  measured nothing cryptography-related.
+- **Absence is stated.** A section the scan did not cover says so and says why;
+  nothing unmeasured reads as clean.
+
 ## Export filters
 
 Exports can filter findings by confidence and vendor-review state. By default,
