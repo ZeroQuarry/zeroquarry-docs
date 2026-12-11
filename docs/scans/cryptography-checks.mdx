@@ -1,0 +1,272 @@
+---
+id: cryptography-checks
+title: Cryptography and post-quantum checks
+sidebar_label: Cryptography and post-quantum
+description: What ZeroQuarry measures about key exchange, weak cryptography and post-quantum readiness on remote and source scans, how each result is graded, and how to fix what it finds.
+---
+
+ZeroQuarry checks cryptography in four places, as part of scans you already
+run: the key exchange your live endpoints negotiate, the TLS policy your
+infrastructure code sets, the runtimes and libraries your services pin, and
+the cryptography your application code calls. Together they answer the
+post-quantum readiness question with measured facts and a next step for each.
+
+New to the topic? Start with
+[What is post-quantum readiness?](/use-cases/post-quantum-readiness), which
+explains the terms on this page in plain words.
+
+| Check | Runs on | Answers |
+| --- | --- | --- |
+| [TLS key exchange](#tls-key-exchange-remote-scans) | Remote target scans | Did this endpoint negotiate a hybrid post-quantum key exchange? |
+| [Load-balancer listener policies](#load-balancer-listener-policies-infrastructure-code) | Source scans with Terraform or CloudFormation | Can this listener's security policy offer one? |
+| [Runtime and library readiness](#runtime-and-library-readiness-source-scans) | Source scans | Is this pinned version new enough to prefer one by default? |
+| [Cryptography in code](#cryptography-in-code-source-scans) | Source scans | Where does the code use weak cryptography, or primitives a quantum computer would break? |
+
+## How results are graded
+
+The same rules hold across all four checks:
+
+- **Measure, do not assume.** A capable TLS library is not a negotiated
+  hybrid. Only the endpoint check says what a connection actually does;
+  the others say what your code and versions allow.
+- **"Not measured" is never "clean".** When a check could not run or could not
+  decide, the result says so and says why.
+- **Hardening, not a vulnerability.** A missing hybrid key exchange is graded
+  as a warning, and a finding for it is low severity (or informational for
+  code inventory), typed **Cryptographic Failures** and mapped to CWE-326.
+  Every item that needs attention carries the caveat that no break of RSA or
+  elliptic-curve key exchange has been demonstrated.
+- **No grade or score.** Nothing is ever called "quantum-safe".
+- **A lead is not a finding.** As with every other
+  [deterministic stage](/scans/source-code#three-deterministic-stages-then-agent-investigation),
+  the agents confirm each result before anything is recorded.
+
+## TLS key exchange (remote scans)
+
+Before the agents start, a remote scan probes TLS on the target's entry port,
+plus any open port the port sweep finds that is TLS by convention. As part of
+that probe, the
+scanner makes **one extra handshake** per endpoint with its own TLS stack,
+offering a hybrid post-quantum group, and records the group the endpoint
+actually chose.
+
+The result is the **Key exchange** row of the endpoint's TLS posture, next to
+protocols, cipher suites, key groups and the certificate:
+
+| Verdict | Meaning | Grading |
+| --- | --- | --- |
+| Hybrid | The endpoint negotiated a hybrid group such as X25519MLKEM768. | OK |
+| Classical | The endpoint negotiated TLS 1.3 with a classical group only, or negotiated TLS 1.2 or older — only TLS 1.3 carries post-quantum groups. | Warning |
+| Not measured | The handshake did not complete, the endpoint chose a group ZeroQuarry does not recognize, or the scanner's own TLS stack could not offer a post-quantum group. | Informational; never counted as a pass |
+| Not probed | The endpoint was not probed on this scan. | — |
+
+A classical verdict is a lead for a low-severity hardening finding. The agent
+names the fix — a hybrid group at whatever terminates TLS for that endpoint —
+and states that no practical attack on today's key exchange has been
+demonstrated.
+
+**"Not measured" because of the scanner is not your problem.** If the worker
+that ran the scan has a TLS stack that cannot offer a post-quantum group (for
+example, an older OpenSSL, or a system crypto policy that pins classical
+groups), every endpoint on that scan reads *not measured*. That says nothing
+about your endpoints. On a [private runner](/workflows/private-runners), make
+sure the runner host's OpenSSL is 3.5 or later and is not restricted to
+classical groups, then rescan.
+
+Scans that ran before this check existed show *not measured* with a note to
+re-run the scan.
+
+## Load-balancer listener policies (infrastructure code)
+
+When a source scan contains Terraform or CloudFormation, the static-analysis
+stage's [infrastructure rules](/scans/infrastructure-as-code) also check the TLS
+security policy of AWS Elastic Load Balancing listeners. AWS puts
+`-PQ-` in the name of every listener security policy that offers a hybrid
+post-quantum key exchange, so the policy name is what the check reads. Each
+listener gets exactly one result:
+
+| Result | Meaning | Grading |
+| --- | --- | --- |
+| No post-quantum policy | The listener sets a policy whose name has no `-PQ-`. | Warning |
+| Default policy (Terraform only) | An HTTPS listener sets no `ssl_policy`, so the Terraform AWS provider's default applies (`ELBSecurityPolicy-2016-08`), which offers no hybrid. | Warning |
+| Unresolved | The policy comes from a variable, reference or intrinsic function, so it cannot be read from the code. | Informational: check the deployed listener |
+
+What is covered:
+
+- **Terraform:** HTTPS `aws_lb_listener` and `aws_alb_listener` resources.
+  Listeners with `protocol = "TLS"` (Network Load Balancers) are not judged.
+- **CloudFormation (YAML and JSON):** `AWS::ElasticLoadBalancingV2::Listener`
+  resources that declare an `SslPolicy`. A CloudFormation listener with no
+  `SslPolicy` at all is not seen, so check those by hand.
+
+Before recording anything, the agent confirms the listener is deployed and is
+the edge your users actually reach. A load balancer behind CloudFront, for
+example, does not decide the key exchange viewers get — CloudFront does.
+
+## Runtime and library readiness (source scans)
+
+The dependency stage compares the runtimes and TLS libraries your project pins
+against a curated support catalog. The catalog records, for each runtime or
+library, the **first version whose TLS prefers a hybrid post-quantum key
+exchange by default** — it lists the hybrid first and sends its key share
+without being asked. Every entry cites the vendor's own release notes or
+source.
+
+| Runtime or library | Prefers the hybrid by default from |
+| --- | --- |
+| Go | 1.24. The `go` line in `go.mod` also sets runtime defaults, so a module that declares `go 1.23` or earlier stays classical even when built with a newer toolchain. |
+| Node.js | 22.20.0 on the 22 line, 24.5.0 on the 24 line, and every release from 25 on. Node.js 23 and lines before 22 never shipped it. Applies to official builds; distribution packages that link the system OpenSSL follow that OpenSSL instead. |
+| rustls | 0.23.27, with the aws-lc-rs provider. The ring provider has no post-quantum key exchange. |
+| openssl-src (OpenSSL vendored into Rust builds) | Builds that bundle OpenSSL 3.5 or later (`300.5.0+3.5.0`). |
+
+Runtime versions are read from the places they are declared: Dockerfile and
+Compose base images, `package.json` `engines`, version files such as `.nvmrc`
+and `.tool-versions`, the `go` line in `go.mod`, and CI version matrices.
+Library versions come from `Cargo.lock`.
+
+Each pin lands in one of four lists:
+
+- **Too old** — older than the first supporting version. The row names the
+  version to upgrade to.
+- **Supported** — new enough. *Supports is not uses*: configuration can still
+  turn the hybrid off, and every supported row says so.
+- **Not evaluated** — the pin could not be judged honestly: a version range, an
+  alias, an image digest, a release line the catalog does not list, or rustls
+  without aws-lc-rs in the same lockfile. These are recorded, never guessed.
+- **Not assessed** — runtimes the catalog does not cover yet, such as Python,
+  Ruby or Java. They are listed so their absence is visible.
+
+A floating image tag such as `node:24` or a bare `go 1.22` is assessed as the
+newest release in its line, which is what a fresh pull or rebuild gets. A
+cached image can be older.
+
+When something is too old, the agent may record **at most one low-severity
+hardening finding per runtime or library**, not one per file. The check needs
+no network access and never fails a scan: if it cannot run, the skip is
+recorded. It runs as part of the dependency stage, so
+[turning that stage off](/scans/dependency-scanning#turning-it-off) skips it
+too (the report says so); an advisory-service outage does not. A rescan of changed files only examines those files, and the report
+says so rather than presenting a partial list as complete.
+
+## Cryptography in code (source scans)
+
+The static-analysis stage includes a cryptography rule pack for Python,
+JavaScript and TypeScript, Go, C# and Ruby. It has two kinds of rule.
+
+**Weak or broken cryptography** — ordinary leads, confirmed by the agent like
+any other static-analysis result:
+
+- weak hashes (MD5, SHA-1) used for security
+- broken or weak ciphers (DES, 3DES, RC4, Blowfish, CAST) and ECB mode
+- RSA keys under 2048 bits, and PKCS#1 v1.5 *encryption*
+- legacy TLS versions and disabled certificate verification
+- JWT verification disabled, or its algorithm not pinned
+- non-cryptographic randomness used for secrets, and hard-coded keys or IVs
+
+**Quantum-relevant inventory** — informational only. These rules record where
+the code generates keys, exchanges keys, encrypts with a public key, or signs
+with RSA, elliptic curves, X25519 or Ed25519. They are grouped by why they
+matter:
+
+| Family | Risk class | Why |
+| --- | --- | --- |
+| Key exchange | Harvest now | Recorded traffic could be decrypted later. |
+| Public-key encryption | Harvest now | Recorded ciphertext could be decrypted later. |
+| Signatures | Forge later | Authenticity only, and only once a quantum computer exists. Recorded data does not help an attacker. |
+| Key generation | Depends on use | As risky as whatever the key is used for. |
+
+Inventory is context, never a vulnerability on its own. A classical exchange
+that is one half of a hybrid with ML-KEM is already post-quantum. Where a
+harvest-now use protects data that must stay secret for years, the agent may
+record **one informational hardening finding per family** that cites the
+sites and names the migration path — never one per call site. A
+[basic pass](/scans/basic-passes) never turns inventory into findings.
+
+## How to fix common terminators
+
+The fix is made wherever TLS terminates for the endpoint your users reach —
+not necessarily the application. Check each layer from the outside in.
+
+**First, TLS 1.3.** Post-quantum groups only exist in TLS 1.3. An endpoint
+that negotiates TLS 1.2 needs TLS 1.3 enabled before anything else helps.
+
+**AWS Application Load Balancer.** Set a security policy with `-PQ-` in its
+name. AWS recommends `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09` for mixed
+client fleets.
+
+```hcl
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.main.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
+  certificate_arn   = aws_acm_certificate.main.arn
+  # ...
+}
+```
+
+In CloudFormation, set the same value as the listener's `SslPolicy`. Always
+set the policy explicitly: the Terraform provider's default offers no hybrid.
+
+**A CDN in front.** If a CDN terminates TLS for your users, its settings decide
+the key exchange users get, not the origin's. Measure the hostname users
+actually connect to.
+
+**Servers built on OpenSSL** (nginx, HAProxy, Apache and others). OpenSSL 3.5
+and later prefer X25519MLKEM768 by default. Two things commonly stop it:
+
+- An explicit group list that leaves it out — for example nginx's
+  `ssl_ecdh_curve`. Remove the override, or add `X25519MLKEM768` to the front
+  of the list.
+- A system-wide crypto policy that restricts TLS to classical groups. A host
+  can have OpenSSL 3.5 and still offer only classical groups because of it.
+
+**Go services.** Build with Go 1.24 or later *and* raise the `go` line in
+`go.mod` to 1.24 or later. Leave `tls.Config.CurvePreferences` unset, or
+include `X25519MLKEM768` in it, and do not set `GODEBUG=tlsmlkem=0`.
+
+**Node.js services.** Run 22.20.0 or later, 24.5.0 or later, or any release
+from 25 on. An explicit `ecdhCurve` option or `tls.DEFAULT_ECDH_CURVE` value
+without `X25519MLKEM768` turns the hybrid off.
+
+**Rust services.** On rustls, upgrade to 0.23.27 or later with default
+features and keep the aws-lc-rs provider. If you vendor OpenSSL through
+`openssl-src`, upgrade to `300.5.0+3.5.0` or later.
+
+## Verifying a fix
+
+[Rescan](/scans/remote-targets#rescanning-a-remote-target) the remote target:
+the endpoint's **Key exchange** row should read *hybrid*, and the next
+Cryptography report will show it. For a quick check by hand from a machine
+with OpenSSL 3.5 or later, a handshake that succeeds when offering only the
+hybrid group shows the endpoint supports it:
+
+```bash
+openssl s_client -connect example.com:443 -groups X25519MLKEM768 </dev/null
+```
+
+## The Cryptography report
+
+The results of all four checks come together in the **Cryptography report**,
+a PDF downloaded from the scan's report. It opens with a plain-language
+summary, then lists each endpoint with its key exchange, next step and caveat;
+the runtimes and libraries that are too old, with the fix; the quantum-relevant
+code sites; the load-balancer listeners; and a **What was not measured** box
+that says, for this scan, which sources had no data and why. Confirmed
+cryptography findings appear as counts by severity only.
+
+A remote scan fills the endpoint sections; a source scan fills the runtime,
+code and infrastructure sections. Each section a scan does not cover says so in
+words written for that kind of scan. See
+[Focused reports](/reports/exports-and-disclosures#focused-reports) for how to
+download it.
+
+## Next
+
+- [What is post-quantum readiness?](/use-cases/post-quantum-readiness) — the
+  plain-language version, and how to answer a customer.
+- [Remote target scans](/scans/remote-targets) and
+  [Source code scans](/scans/source-code) — the scans these checks ride on.
+- [Infrastructure-as-code detection](/scans/infrastructure-as-code) and
+  [Dependency scanning](/scans/dependency-scanning) — the stages that carry the
+  listener and readiness checks.

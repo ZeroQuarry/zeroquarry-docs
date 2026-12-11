@@ -1,0 +1,116 @@
+---
+id: post-quantum-readiness
+title: What is post-quantum readiness?
+sidebar_label: Post-quantum readiness
+sidebar_position: 8
+description: A plain-language explanation of post-quantum readiness, what ZeroQuarry measures about it, and how to answer a customer who asks "are we safe?"
+---
+
+Customers, auditors and security questionnaires have started asking one
+question: **"Are you ready for quantum computers?"** You do not need to be a
+cryptographer to answer it. This page explains what the question means, what
+ZeroQuarry can measure about it, and how to turn that into an honest answer.
+
+For the technical detail behind each check, see
+[Cryptography and post-quantum checks](/scans/cryptography-checks).
+
+## The short version
+
+- Almost everything on the internet is protected by encryption that a large
+  enough **quantum computer** could break. No one has built one that can, and
+  no break of today's encryption has been demonstrated.
+- The risk worth acting on now is **"harvest now, decrypt later"**: someone
+  records encrypted traffic today, keeps it, and decrypts it years from now
+  when the hardware exists. If what you send has to stay secret for years —
+  source code, credentials, health or financial records — today's traffic is
+  what is at stake.
+- The fix for traffic is already available and widely deployed: a
+  **hybrid key exchange**, which combines today's method with a new
+  quantum-resistant one. Major browsers and CDNs already use it. Turning it on
+  is usually a configuration change or an upgrade, not a rewrite.
+- Security agencies now advise organizations to begin that transition.
+
+So the useful question is not "are we quantum-safe?" It is **"where do we
+still use the old method, and what is the next fix for each place?"** That is
+the question ZeroQuarry answers.
+
+## Some terms, in plain words
+
+| Term | What it means |
+| --- | --- |
+| Key exchange | The first step of every secure connection, where the two sides agree on a secret key. If it can be broken later, recorded traffic can be read later. |
+| Classical | The methods in use today (RSA, elliptic curves such as X25519). Safe against today's computers; not against a large future quantum computer. |
+| Post-quantum | New methods designed to resist quantum computers. The standard one for key exchange is called ML-KEM. |
+| Hybrid | A classical method and a post-quantum one used together, so the connection is at least as strong as the stronger of the two. The common one is named **X25519MLKEM768**. |
+| TLS terminator | Whatever your users' connections actually reach first: a load balancer, a CDN, a reverse proxy, or the application itself. This is where the key exchange is decided. |
+| Signatures | A different use of the same mathematics, to prove who sent something. A future quantum computer could forge them, but only once it exists — recorded data does not help an attacker here. |
+
+## What ZeroQuarry measures
+
+ZeroQuarry already looks at the places that decide the answer, as part of
+scans you run anyway. It reports **measured facts**, each with a next step.
+
+| Where | What is measured | Scan type |
+| --- | --- | --- |
+| Your live endpoints | Which key exchange each TLS endpoint actually agreed to when the scanner connected: hybrid, or classical only. | Remote target scans |
+| Your infrastructure code | AWS load-balancer listeners whose security policy cannot offer a hybrid key exchange. | Source scans with Terraform or CloudFormation |
+| Your runtimes and libraries | Which pinned versions of Go, Node.js, rustls and vendored OpenSSL are too old to prefer a hybrid key exchange by default. | Source scans |
+| Your application code | Where the code itself uses classical public-key cryptography, plus weak or broken cryptography such as MD5, DES or undersized RSA keys. | Source scans |
+
+The results come together in the **Cryptography report**, a PDF you can
+download from a scan's report and hand to a customer or auditor. See
+[Focused reports](/reports/exports-and-disclosures#focused-reports).
+
+## What ZeroQuarry will not say
+
+These are deliberate, and they are what makes the answer defensible:
+
+- **No grade, score, or "quantum-safe" badge.** Readiness is a list of
+  facts and fixes, not a certification.
+- **"Not measured" is never "clean".** If something could not be checked,
+  the report says so and says why. A scan where nothing could be measured
+  says exactly that.
+- **"Supports" is not "uses".** A runtime new enough to prefer a hybrid key
+  exchange is reported as supported, not as proof that your service uses it.
+  Configuration can still turn it off; the live endpoint check is what
+  confirms it.
+- **Never inflated.** A missing hybrid key exchange is reported as
+  low-severity hardening, never as a vulnerability, and every item that needs
+  attention carries the reminder that no break of RSA or elliptic-curve
+  cryptography has been demonstrated.
+
+## Answering a customer
+
+A good answer has three parts: what you measured, what still needs work, and
+your plan for it. For example:
+
+> We measured the key exchange on our public endpoints on 4 December: 6 of 8
+> negotiate a hybrid post-quantum key exchange (X25519MLKEM768). The other two
+> sit behind a load balancer whose policy we are updating this quarter. Our
+> services run on Go 1.24 and Node.js 24.5, which prefer the hybrid by default.
+> No break of today's cryptography has been demonstrated; we are acting on
+> current guidance to protect recorded traffic.
+
+To build that answer:
+
+1. Run a [remote target scan](/scans/remote-targets) against the endpoints
+   your customers connect to, and a [source scan](/scans/source-code) of the
+   services and infrastructure code behind them.
+2. Download the **Cryptography report** for each scan and read its summary.
+   Every item that needs attention has its next step beside it.
+3. Fix what you can; most fixes are a load-balancer policy, a runtime
+   upgrade, or a TLS setting. See
+   [How to fix common terminators](/scans/cryptography-checks#how-to-fix-common-terminators).
+4. Rescan, and send the new report. A dated, measured report is better
+   evidence than a statement of intent.
+
+Signature migration (certificates, code signing, signed tokens) is a longer
+programme. ZeroQuarry lists where your code uses signatures so you can plan
+it, but does not grade readiness for it.
+
+## Next
+
+- [Cryptography and post-quantum checks](/scans/cryptography-checks) — what
+  each check measures and how to fix what it finds.
+- [Customer assurance and audit evidence](/use-cases/customer-assurance) — how
+  to package evidence for a specific audience.

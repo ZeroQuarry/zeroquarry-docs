@@ -52,6 +52,16 @@ Scans with no IaC files are untouched: no inventory, no rubric block.
 kind `infra`, which is what lets the report surface an **Infrastructure**
 section alongside the code findings.
 
+## Load-balancer TLS policies
+
+For Terraform and CloudFormation, the static-analysis infrastructure rules
+also check the security policy of AWS load-balancer listeners: a policy that cannot offer a hybrid post-quantum
+key exchange, a Terraform HTTPS listener left on the provider's default policy,
+or a policy that cannot be read from the code. These are graded as hardening
+leads, not vulnerabilities. Read
+[Cryptography and post-quantum checks](/scans/cryptography-checks#load-balancer-listener-policies-infrastructure-code)
+for what each result means and the policy to set instead.
+
 ## The Infrastructure section
 
 That section is where Terraform, Kubernetes and container findings are read,

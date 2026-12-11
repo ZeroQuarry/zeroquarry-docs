@@ -121,6 +121,12 @@ The static-analysis worker uses a frozen local Opengrep rule pack; it does not
 fetch registry rules during the scan. Treat `sast-candidates.json` as analysis
 provenance rather than an alert list.
 
+The static-analysis rule pack includes cryptography rules — weak or broken
+cryptography, plus an informational inventory of quantum-relevant primitives —
+and the dependency stage also checks pinned runtimes and TLS libraries against
+a post-quantum support catalog. Read
+[Cryptography and post-quantum checks](/scans/cryptography-checks).
+
 That "leads, never findings" rule is the contract for all three. It is what
 lets ZeroQuarry cover a lot of recognizable shapes quickly without turning
 pattern matches into a list of things to argue with.
@@ -294,3 +300,5 @@ tree rather than a version string in isolation. Read
   or [Scheduled rescans](/workflows/scheduled-rescans).
 - After a finding lands, use [Triage to remediation](/use-cases/triage-to-remediation).
 - To prove a fix landed, use [Verification tests](/reports/verification-tests).
+- To answer a post-quantum readiness question, read
+  [What is post-quantum readiness?](/use-cases/post-quantum-readiness).
