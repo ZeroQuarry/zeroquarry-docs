@@ -45,6 +45,14 @@ little else as possible until they ask for it.
   the OSS tier doesn't expire). If the user is an open-source
   maintainer on a trial and wants the OSS tier, the switch happens at
   signup on the website (`/register/open-source`) — not in-session.
+- A billing block on `get_account` means the plan is billed per
+  project: each project adds its monthly price to the bill, counted at
+  the peak of the plan's monthly period (it renews on the day the plan
+  started, not on the first of the month). Say what a new project will cost before
+  `create_project`, and use an existing project when one already fits.
+- If `get_account`'s usage carries `security_runs_billed_past_cap_cents`,
+  security runs past the monthly allowance are billed at that price
+  instead of refused — say so when a scan would cross the allowance.
 
 ## 2. First scan
 

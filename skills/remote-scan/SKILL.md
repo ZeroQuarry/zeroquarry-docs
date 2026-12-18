@@ -172,9 +172,10 @@ immediately.
 - A remote scan reserves five security run units at launch (settlement
   prices one per completed pipeline stage), so confirm the scope with
   the user before launching. There is no delta fast path for remote
-  targets: `auto_delta: true` dispatch and schedule `rescan_mode`
-  re-scans are source-scan paths (the `rest-api` and `automation`
-  skills).
+  targets: `auto_delta: true` dispatch is a source-scan path (the
+  `rest-api` skill). A remote lineage can be scheduled, but every fire
+  is a full assessment that consumes run units like a launch — the
+  `automation` skill covers schedules.
 - When the project already has a completed scan of the same entry
   host, the launch auto-attaches a recheck of that lineage's
   unresolved findings — mention it to the user, not a separate step.

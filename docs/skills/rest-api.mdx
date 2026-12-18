@@ -102,6 +102,12 @@ consume the account's security run units. Private
 repositories need credentials configured in the console (a
 `git_credential_id`), never in the request.
 
+Any launch (`POST /v1/scans`, `POST /v1/scans/{scan_id}/rescan`) may
+carry `metadata`, a small free-form JSON object saying what started it
+(e.g. `{"source": "ci", "event": "push"}`). It comes back on the scan as
+`metadata`, with a derived `trigger` (`push`, `schedule`, `person`,
+`api`, …).
+
 ## Ground rules
 
 Same as the ZeroQuarry entrypoint skill: only scan what the user owns or

@@ -18,28 +18,46 @@ account into read-only — surface that clock when recommending cadence.
 ## Scheduled (recurring) scans
 
 A schedule attaches to a scan *lineage* — the original scan plus its
-future re-scans. Each fire runs a change check where the code lives —
-a runner asks each git remote what its HEAD points at now (same
+future re-scans. Source/git and remote lineages can be scheduled;
+binary and upload-only scans can't. Every real re-scan consumes
+security run units — agree the cadence with the user before creating
+anything.
+
+**Source/git lineages.** Each fire runs a change check where the code
+lives — a runner asks each git remote what its HEAD points at now (same
 credentials a clone would use, no checkout needed) and compares with
 the commit the last scan recorded. Only when a target moved does a
 re-scan fire; for a subdirectory-scoped or `update_diff` lineage the
 check also lists what changed, and unrelated churn outside the scope
 stays a "skipped: nothing changed" fire. A check that cannot judge —
 host unreachable, credential rejected — records a `failed` fire the
-operator is notified about, never a silent skip. Every real re-scan
-consumes security run units — agree the cadence with the user before
-creating anything.
+operator is notified about, never a silent skip. Rescan modes:
+`update` or `update_diff` (`update_diff` re-scans only changed files).
 
-Prerequisite: a completed source scan to anchor the lineage.
+**Remote lineages.** There is no change check: each fire runs a full
+assessment of the live target (`full`, the only mode, used when
+`rescan_mode` is omitted). Before each run the platform re-checks
+everything a manual launch checks — the target's authorization (a
+verified domain or a covering engagement), the scope host rules, and
+the project's current scope rules — because authorization can lapse
+between fires. If a check fails, or a scheduled run's sign-in to the
+target fails, the scheduler pauses the schedule instead of retrying:
+GET then shows `enabled: false`, `last_status: "failed"`, and the
+reason in `last_message`, and operators who asked to hear about
+skipped runs are emailed. Fix the cause with the user, then `PUT` the
+schedule again to resume it.
+
+Prerequisite: a completed source/git or remote scan to anchor the
+lineage.
 
 - `GET /v1/scans/{scan_id}/schedule` — read the lineage's schedule.
 - `PUT /v1/scans/{scan_id}/schedule` — create or replace. Body:
   `enabled` (boolean), `cadence` (`daily`, `weekly`, or `monthly`),
-  `rescan_mode` (`update` or `update_diff` — `update_diff` re-scans only
-  changed files), `hour` and `minute`, `tz` (IANA name, e.g.
-  `America/Los_Angeles`), and per cadence: `day_of_week` (0=Sunday …
-  6=Saturday, weekly only) or `day_of_month` (1–28, monthly only).
-  Optional `recheck_findings` (boolean).
+  `rescan_mode` (one the lineage supports, as above; a mode the
+  lineage can't run is a 400), `hour` and `minute`, `tz` (IANA name,
+  e.g. `America/Los_Angeles`), and per cadence: `day_of_week`
+  (0=Sunday … 6=Saturday, weekly only) or `day_of_month` (1–28,
+  monthly only). Optional `recheck_findings` (boolean).
 - `DELETE /v1/scans/{scan_id}/schedule` — clear the schedule entirely;
   `PUT` with `enabled: false` pauses it while keeping the settings.
 
