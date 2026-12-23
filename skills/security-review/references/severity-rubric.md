@@ -83,9 +83,12 @@ unrun retest as "not fixed."** The difference between "still there" and
 ## Withdrawn findings
 
 A finding can be withdrawn after review. The reason is on the finding, and
-it belongs in the report: `remote_re_probe` (a re-probe contradicted it),
-`rerun_flip` (a re-run reached the opposite conclusion),
-`conceded_vendor_rejected`, and `conceded_insufficient_evidence`.
+it belongs in the report: `remote_re_probe` (withdrawn after a live
+re-probe that did not reproduce it, or did not say), `intent_disputed` (the
+re-probe reproduced the behavior, but it was judged intended — a dispute
+about intended behavior, not proof the issue is gone), `rerun_flip` (a
+re-run reached the opposite conclusion), `conceded_vendor_rejected`, and
+`conceded_insufficient_evidence`.
 
 A withdrawn finding is not a finding the user has to fix. Say that it was
 withdrawn and why. Do not quietly drop it, and do not count it in the

@@ -182,8 +182,8 @@ is a REST and schedule feature, not a `create_scan` parameter:
 
 - **REST:** `POST /v1/scans` with `auto_delta: true` (the default)
   reuses the delta fast path: when a prior completed scan in the
-  account covers the same git URL set (order-independent, and the
-  `path_scope` is part of the match), the server dispatches a
+  account covers the same git URL set (order-independent; `path_scope`
+  and `git_ref` are part of the match), the server dispatches a
   change-only re-scan (`update_diff`); the response carries
   `dispatch: "delta"` and `parent_scan_id`. If the pull against the
   parent's checkout fails it falls back to a fresh scan, and if nothing

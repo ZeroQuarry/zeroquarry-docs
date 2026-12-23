@@ -91,9 +91,10 @@ its most recent scans.
 
 ## Launching a scan
 
-`create_scan` returns immediately with a `scan_id` and a `dispatch` of
-`fresh`. A scan launched over MCP is always a fresh dispatch: it does not join
-an in-flight scan that covers the same repository the way the REST API can.
+`create_scan` returns immediately. Its `dispatch` is `fresh` for a new scan, or
+`dedup` when a source scan of the same repositories, `path_scope`, and
+`git_ref` is already in progress; the `scan_id` is then that scan's. MCP never
+starts a delta scan the way the REST API can.
 
 The mode is chosen with `mode`, and the three modes take different arguments.
 
@@ -113,6 +114,10 @@ newline/comma-separated string.
 `path_scope` limits a monorepo scan to one subdirectory. It applies to one
 repository per call, so a monorepo that needs two directories takes two
 scans.
+
+`git_ref` names the branch or tag to scan, and applies to every URL in
+`git_urls`. Leave it out to scan each repository's default branch. A name that
+does not exist in one of them is an error, and no scan is created.
 
 `git_credential_id` selects a saved Git credential. Leave it out when exactly
 one saved HTTPS credential covers every target host, and ZeroQuarry attaches
@@ -165,6 +170,12 @@ roles. The entries carry `identity_id`, a `role` of `attacker`, `victim`, or
 Credential values are never accepted as tool arguments. A target that needs
 credentials gets them from the project's Identity Library in the console, and
 the agent references them by id.
+
+### Step budget
+
+`max_steps` sets the step budget for the coordinator and each worker, from 10
+to 500. A higher budget can improve coverage and costs more. The platform
+default applies when it is absent.
 
 ### Models and stages
 

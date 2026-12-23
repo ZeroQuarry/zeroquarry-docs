@@ -265,9 +265,38 @@ components:
         execution_pool_id: { type: [string, "null"] }
         execution_pool_name: { type: [string, "null"] }
         execution_warning: { type: [string, "null"] }
+        retest_baseline:
+          type: [object, "null"]
+          description: >
+            The baseline scan this scan's armed prior-finding retests run
+            against (#1025 — armed via config recheck_source_scan_id with
+            no lineage link). Null when the scan carries no armed
+            baseline, or when the baseline is its lineage parent (the
+            version chain already shows it).
+          properties:
+            id:         { type: string }
+            name:       { type: [string, "null"] }
+            created_at: { type: string, format: date-time }
+            version:    { type: integer }
         targets:
           type: array
           items: { $ref: "#/components/schemas/ScanTarget" }
+        metadata:
+          $ref: "#/components/schemas/CreationMetadata"
+        trigger:
+          type: string
+          enum: [person, schedule, push, pull_request, advisory, triage, api, mcp, unknown]
+          description: What started this scan, derived from `metadata`.
+
+    CreationMetadata:
+      type: object
+      maxProperties: 64
+      description: >
+        Free-form JSON object recorded with a new scan (at most 4 KB as
+        JSON), saying what started it: for example the CI workflow sends
+        `{"source": "ci", "ci": "github_actions", "event": "push"}`. The
+        server sets `origin` and `channel` itself; caller values for those
+        keys are replaced.
 
     SeverityCounts:
       type: object
@@ -378,7 +407,10 @@ components:
         account_id:   { type: string }
         enabled:      { type: boolean }
         cadence:      { type: string, enum: [daily, weekly, monthly] }
-        rescan_mode:  { type: string, enum: [update, update_diff] }
+        rescan_mode:
+          type: string
+          enum: [update, update_diff, full]
+          description: "`update` / `update_diff` for a source/git lineage; `full` (a full assessment of the live target) for a remote one."
         recheck_findings: { type: boolean, description: "Explicitly retest unresolved findings known to the lineage." }
         day_of_week:  { type: [integer, "null"], minimum: 0, maximum: 6, description: "0=Sunday..6=Saturday (weekly cadence only)." }
         day_of_month: { type: [integer, "null"], minimum: 1, maximum: 28, description: "Capped at 28 so February doesn't silently skip." }
@@ -756,6 +788,90 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /v1/workers/schedule-checks/claim:
+    post:
+      tags: [workers]
+      summary: Claim the next queued scheduled-scan change check for this worker.
+      description: >-
+        A scheduled fire enqueues a change check instead of pulling the
+        control plane's checkout. The worker compares each git target's
+        remote SHA with the commit the last scan recorded and posts the
+        verdicts to the result endpoint; the next scheduler tick turns
+        them into `skipped_nochange`, a rescan, or `failed`. Separate from
+        `/v1/workers/claim` on purpose: an older worker treats an unknown
+        job kind as a scan. Pool workers serve their own pool, cloud
+        workers serve cloud checks; the claim applies the scan claim's
+        tenant gate because the manifest carries decrypted git credentials.
+      security:
+        - workerAuth: []
+        - workerTokenAuth: []
+      responses:
+        "200":
+          description: Change-check manifest (git targets with their recorded commits, git credentials), or null if no eligible check is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  check:
+                    type: [object, "null"]
+                    additionalProperties: true
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/workers/schedule-checks/{job_id}/result:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [workers]
+      summary: Submit the terminal result for a claimed scheduled-scan change check.
+      security:
+        - workerAuth: []
+        - workerTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                result:
+                  type: [object, "null"]
+                  description: Per-target verdicts for a completed check.
+                  properties:
+                    targets:
+                      type: array
+                      items:
+                        type: object
+                        required: [url, outcome]
+                        properties:
+                          url: { type: string }
+                          outcome:
+                            type: string
+                            enum: [unchanged, changed, failed, inconclusive]
+                          sha: { type: [string, "null"], description: The commit the remote ref points at now. }
+                          reason: { type: [string, "null"] }
+                error:
+                  type: [string, "null"]
+                  description: Worker-level failure sentence (exactly one of `result` or `error`).
+      responses:
+        "200":
+          description: Result validated and applied (or already applied by an earlier attempt).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  applied: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /v1/workers/lease:
     post:
       tags: [workers]
@@ -1071,7 +1187,7 @@ paths:
       summary: Create a scan (source, binary, or remote mode).
       description: |
         Kicks off a scan and returns the scan record. When `auto_delta` is true
-        and a prior completed scan exists for the same account + git URL set,
+        and a prior completed scan exists for the same account, git URLs + `git_ref`,
         the server dispatches an `update_diff` rescan instead of a fresh run
         (subsequent CI runs only re-scan changed files). The delta fast-path
         applies to `source` scans only; `binary` and `remote` dispatches are
@@ -1117,6 +1233,9 @@ paths:
                 gits:
                   type: string
                   description: Backward-compatible alias for `git_urls`.
+                git_ref:
+                  type: string
+                  description: Source mode — branch or tag to scan in every git URL. Default branch when omitted.
                 url:
                   type: string
                   description: Remote mode — the entry URL to test.
@@ -1152,6 +1271,7 @@ paths:
                   enum: [source_review, black_box, grey_box, white_box, custom]
                   description: Profile used only when `project_name` creates a project.
                 auto_delta:         { type: boolean, default: true }
+                metadata:           { $ref: "#/components/schemas/CreationMetadata" }
                 model:              { type: string }
                 model_review:       { type: string, description: Optional review-stage model override. }
                 model_artifact:     { type: string, description: Optional artifact/patch-stage model override. }
@@ -1219,6 +1339,7 @@ paths:
                   enum: [source_review, black_box, grey_box, white_box, custom]
                   description: Profile used only when `project_name` creates a project.
                 auto_delta:         { type: boolean }
+                metadata:           { $ref: "#/components/schemas/CreationMetadata" }
                 model:              { type: string }
                 model_review:       { type: string, description: Optional review-stage model override. }
                 model_artifact:     { type: string, description: Optional artifact/patch-stage model override. }
@@ -1357,6 +1478,7 @@ paths:
                   type: boolean
                   default: false
                   description: Explicitly retest prior findings independently of delta discovery scope.
+                metadata: { $ref: "#/components/schemas/CreationMetadata" }
       responses:
         "201":
           description: New scan dispatched.
@@ -1460,6 +1582,27 @@ paths:
         "404":
           description: Unknown scan.
 
+  /v1/scans/{scan_id}/access-inference:
+    parameters: [ { $ref: "#/components/parameters/ScanId" } ]
+    post:
+      tags: [scans]
+      summary: Ship one inferred access token.
+      description: >
+        Worker-facing ingest (#992): the access matrix's inference runs
+        on the worker plane (its registry), and the control plane's
+        report reads scan_identities - so inferred tokens ship here
+        beside the probe stream. Merge by (scan, label) is idempotent
+        by token. Worker auth is required.
+      responses:
+        "200":
+          description: "{merged: true} - the token merged by (scan, label)."
+        "400":
+          description: Missing or oversized label/token.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Unknown scan.
+
   /v1/scans/{scan_id}/blocked-routes:
     parameters: [ { $ref: "#/components/parameters/ScanId" } ]
     get:
@@ -1477,6 +1620,29 @@ paths:
           description: >
             {routes: [{route_key, url, status_code}, …]} — empty when
             nothing walled this scan.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Unknown scan.
+
+  /v1/scans/{scan_id}/probed-routes:
+    parameters: [ { $ref: "#/components/parameters/ScanId" } ]
+    get:
+      tags: [scans]
+      summary: Access-matrix target list.
+      description: >
+        Worker-facing query (#989): routes this scan answered with
+        2xx/3xx, up to two concrete sample URLs each — the access
+        matrix compares every attached account and the anonymous
+        vantage on these, in code. The comparison needs an answer on
+        each side, so 401/403 walls are the auth-bypass battery's
+        targets, not these. Split workers hold no local probe rows, so
+        the matrix asks here. Worker auth is required.
+      responses:
+        "200":
+          description: >
+            {routes: [{route_key, urls: [{url, status_code}, …]}, …]} —
+            empty when nothing answered yet.
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1811,7 +1977,9 @@ paths:
         required), `archived` (reason required), or
         `candidate`/`needs_validation` to reopen. `rejected` is accepted
         as an alias of `disputed`. The finding's confidence signal is
-        recomputed, exactly as on the console path.
+        recomputed, exactly as on the console path. Needs permission to
+        change scans in the finding's project (a project editor or
+        admin, and a `scans:write` key scope); a project viewer gets 403.
       requestBody:
         content:
           application/json:
@@ -1844,6 +2012,7 @@ paths:
                   reason_code:    { type: [string, "null"] }
                   reason_text:    { type: [string, "null"] }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /v1/webhooks:
@@ -2014,6 +2183,72 @@ paths:
           description: '{"messages": [...]}, oldest-first.'
         "400":
           description: since_id is not an integer.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Unknown scan.
+
+  /v1/scans/{scan_id}/test-account:
+    parameters: [ { $ref: "#/components/parameters/ScanId" } ]
+    post:
+      tags: [scans]
+      summary: Record an account the scan's agents registered mid-scan.
+      description: >
+        Worker-facing. Creates a reviewable scan identity (provenance
+        agent_registered) for an account the agent created through the
+        scan mailbox, links it to the scan and the project's Saved
+        identities, and attaches the live mailbox address. The control
+        plane resolves the account, project and registration budget;
+        there is deliberately NO password field — tool arguments and
+        request bodies must never carry credential values. Worker auth
+        is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username:
+                  type: string
+                  description: The account name created on the target.
+                role:
+                  type: string
+                  enum: [victim, attacker, observer]
+                  default: victim
+                mailbox_address:
+                  type: string
+                  description: >
+                    Optional hint; the platform uses this scan's live
+                    mailbox address instead of trusting the caller.
+      responses:
+        "200":
+          description: The created identity row (no stored secret).
+        "400":
+          description: >
+            Invalid input, registration not permitted for this scan, or
+            the registration budget is spent.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Unknown scan.
+
+  /v1/scans/{scan_id}/registration-receipts:
+    parameters: [ { $ref: "#/components/parameters/ScanId" } ]
+    get:
+      tags: [scans]
+      summary: Read a scan's registration receipt counts.
+      description: >
+        Worker-facing wrap-up audit for #405. Returns
+        {identities, mutations, total}: agent_registered identities
+        linked to the scan (the authoritative count) plus legacy
+        'account%'-prefixed mutation rows for in-flight scans. Split
+        workers must ask the control plane — these rows never reach a
+        worker's scratch DB. Worker auth is required.
+      responses:
+        "200":
+          description: '{"identities": n, "mutations": n, "total": n}.'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -2224,11 +2459,20 @@ paths:
   /v1/dependency-watch:
     get:
       tags: [dependency-watch]
-      summary: Open dependency advisories + KEV matches, with a sweep-freshness summary.
+      summary: Live dependency advisories (pending or validated) + KEV matches, per-lineage autonomy posture, and a sweep-freshness summary.
       description: >
-        Read side of the daily dependency sweep: every open advisory event
+        Read side of the daily dependency sweep: every live advisory event
         the noise gate lets through (suppressed events never surface), with
-        KEV membership flagged per advisory. Advisory payloads carry the
+        KEV membership flagged per advisory. Advisories listed are still
+        pinned and still match; each carries a state — pending (no scan has
+        answered it) or validated (a scan confirmed it by naming its CVEs) —
+        and its fix_state: what already happened to a fix for that bump
+        (staged for review, PR open, merged, declined) or null when the
+        advisory has no resolvable bump identity (runtime advisories and
+        non-github lineages). The autonomy map reports each advisory
+        lineage's automation level (1 alert only, 2 auto-validate, 3
+        auto-approve) with the codes of its unmet preconditions. Advisory
+        payloads carry the
         fixed version and an Upgrade remediation string shaped like the
         SCA finding remediations, so the fix is a pin bump + rescan.
         Summary counts are unbounded even when the advisory list is
@@ -2251,7 +2495,9 @@ paths:
                     properties:
                       packages_tracked:    { type: integer }
                       runtime_pins_tracked: { type: integer }
-                      open_advisories:     { type: integer }
+                      open_advisories:     { type: integer, description: "Total live advisories — pending + validated" }
+                      pending_advisories:  { type: integer, description: "Live advisories no scan has answered yet (status open)" }
+                      validated_advisories: { type: integer, description: "Live advisories a scan confirmed (status covered); open_advisories = pending + validated" }
                       kev_matches:         { type: integer }
                       by_escalation:
                         type: object
@@ -2265,6 +2511,18 @@ paths:
                       sweep_enabled: { type: boolean, description: "Whether the background sweep runs on this deployment — without it, null last_sweep_at means not monitored, not nothing found" }
                       last_sweep_at:  { type: [string, "null"], description: "Last successful daily-sweep pass (ISO timestamp)" }
                       last_sweep_error: { type: [string, "null"], description: "Last sweep attempt error, null after a success" }
+                  autonomy:
+                    type: object
+                    description: "Per-lineage autonomy posture (#872), keyed by lineage_id — only the lineages present on the advisory page, and only lineages that still resolve a latest scan"
+                    additionalProperties:
+                      type: object
+                      properties:
+                        level:     { type: integer, description: "Current autonomy level: 1 = alert only, 2 = auto-validate (deterministic fixes staged for review), 3 = auto-approve (validated fixes pushed as PRs without per-fix review)" }
+                        max_level: { type: integer, description: "Platform ceiling for the level" }
+                        blockers:
+                          type: array
+                          description: "Codes of the unmet preconditions on this lineage (tier_off, not_git_lineage, private_runner, autofix_bot_off, no_repo_slug, skip_review_off) — a blocker whose min level gates the option is why the Automation tab renders that option disabled"
+                          items: { type: string }
                   advisories:
                     type: array
                     items:
@@ -2282,10 +2540,19 @@ paths:
                         summary:          { type: string }
                         severity_label:   { type: string }
                         escalation_class: { type: string, enum: [critical, elevated, standard] }
+                        state:            { type: string, enum: [pending, validated], description: "pending = no scan has answered it (status open); validated = a scan confirmed it — a finding or triaged non-issue named the advisory's CVEs (status covered)" }
                         kev:              { type: boolean, description: "Advisory CVE is CISA KEV-listed" }
                         evidence:         { type: object, additionalProperties: true, description: "Noise-gate evidence (kev hits, RCE CWEs, prior-finding id)" }
                         fixed_version:    { type: [string, "null"] }
                         remediation:      { type: [string, "null"], description: "Upgrade <ecosystem>:<name> from <current> to <fixed> — null without a fixed version, and null for runtime advisories (is_runtime: the fix is an image rebuild on fixed_version, not a textual bump)" }
+                        fix_state:
+                          type: [object, "null"]
+                          description: "What already happened to a fix for this bump (#872) — null for runtime advisories and non-github lineages (no resolvable bump identity); state none means looked and nothing has happened yet"
+                          properties:
+                            state:       { type: string, enum: [staged, pr_open, merged, declined, none], description: "staged = staged/approved awaiting the operator; pr_open = pushed, PR open on GitHub; merged = the PR landed; declined = PR closed without merging or proposal rejected (pauses automation for this advisory); none = no matching proposal" }
+                            proposal_id: { type: [string, "null"], description: "Latest matching proposal, null for state none" }
+                            pr_url:      { type: [string, "null"] }
+                            pr_number:   { type: [integer, "null"] }
                         discovered_at:    { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2689,7 +2956,8 @@ paths:
       tags: [schedules]
       summary: Set or replace the lineage's schedule.
       description: >
-        Pass `enabled: false` to keep the row but stop firing; `DELETE`
+        Source/git and remote scans can be scheduled. Pass
+        `enabled: false` to keep the row but stop firing; `DELETE`
         to clear the row entirely. `cadence` and time-of-day fields are
         required when `enabled` is true; the server validates the IANA
         `tz` and clamps `day_of_month` to 28.
@@ -2702,7 +2970,10 @@ paths:
               properties:
                 enabled:      { type: boolean }
                 cadence:      { type: string, enum: [daily, weekly, monthly] }
-                rescan_mode:  { type: string, enum: [update, update_diff] }
+                rescan_mode:
+                  type: string
+                  enum: [update, update_diff, full]
+                  description: "Must be a mode the lineage can run: `update` or `update_diff` for a source/git scan, `full` for a remote one (the default when left out on a remote scan)."
                 recheck_findings: { type: boolean, default: false }
                 day_of_week:  { type: [integer, "null"], minimum: 0, maximum: 6 }
                 day_of_month: { type: [integer, "null"], minimum: 1, maximum: 28 }

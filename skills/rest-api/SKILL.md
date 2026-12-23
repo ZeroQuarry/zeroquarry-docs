@@ -57,14 +57,16 @@ work through the API described here.
 - **source** (default): `git_urls`, plus optional `project_id` /
   `project_name` and model overrides. `auto_delta: true` reuses the
   delta fast path — when a prior completed scan covers the same git URL
-  set, the server dispatches a change-only re-scan instead of a fresh
+  set and `git_ref`, the server dispatches a change-only re-scan instead of a fresh
   full run.
 - **binary**: multipart form `uploads` (one or more artifact files —
   this path carries artifacts far larger than MCP's 10 MB/file base64
   cap) plus `artifact_type` (`mobile`, `firmware`, or `other`).
 - **remote**: a live target `url` plus an explicit `authorized: true`
-  acknowledgement, optional `scope` host lines and
-  `http_rate_limit_per_second`. Scope hosts are gated like the entry
+  acknowledgement, optional `scope` host lines,
+  `http_rate_limit_per_second`, and `allow_concurrent_requests`
+  (`false` opts out of bounded 2-8 request race-condition bursts; the
+  default is the platform policy). Scope hosts are gated like the entry
   URL (authorization for the account, the project scan gate; at most
   25, `*.domain` patterns must be bounded by a verified domain or
   engagement warrant) and the entry host is always crawled even when a
@@ -83,7 +85,8 @@ Any launch (`POST /v1/scans`, `POST /v1/scans/{scan_id}/rescan`) may
 carry `metadata`, a small free-form JSON object saying what started it
 (e.g. `{"source": "ci", "event": "push"}`). It comes back on the scan as
 `metadata`, with a derived `trigger` (`push`, `schedule`, `person`,
-`api`, …).
+`api`, …). A remote rescan also accepts `allow_concurrent_requests`;
+when omitted the child inherits the parent's effective policy.
 
 ## Ground rules
 
