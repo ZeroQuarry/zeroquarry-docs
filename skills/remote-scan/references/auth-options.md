@@ -28,6 +28,9 @@ Attach it on the scan:
   `identity_id` (required), plus optional `role` and `label`.
   `role` is `attacker`, `victim`, or `observer`; it defaults to
   `attacker`.
+  The label "primary" is reserved for the main login: an entry labelled
+  or saved under that name is renamed on the scan, for example to
+  "attacker-1".
 
 With no explicit primary attached, the first additional identity is
 promoted to the primary session. At most **five** identities per scan,

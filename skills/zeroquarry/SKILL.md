@@ -88,8 +88,10 @@ You read back the verified findings and reports.
   walks the full upload mechanics and what a binary scan runs when the
   account serves it.
 - **remote** — an authorized live target: `url` plus `authorized: true`
-  (you must be authorized to test it), optional `scope` host lines and
-  `http_rate_limit_per_second`. Scope hosts are gated like the entry
+  (you must be authorized to test it), optional `scope` host lines,
+  `http_rate_limit_per_second`, and `allow_concurrent_requests`
+  (`false` opts out of bounded 2-8 request race-condition bursts; the
+  default is the platform policy). Scope hosts are gated like the entry
   URL (account authorization, the project scan gate; at most 25,
   `*.domain` patterns must be bounded by a verified domain or
   engagement warrant) and the entry host is always crawled even when a

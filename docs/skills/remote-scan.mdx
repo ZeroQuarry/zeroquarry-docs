@@ -102,6 +102,14 @@ Ask what kind of target this is; the answer decides the launch shape:
   typo must never become a rate amplifier); the ceiling is 100/s. On
   an authorized engagement the user often wants this slower, not
   faster — agree on it.
+- Optional `allow_concurrent_requests` — whether the scan may use
+  bounded concurrent request bursts (2-8 requests fired at the same
+  instant through one session, for race-condition testing) as a
+  one-off exception to the rate limit followed by a cool-down. The
+  default is the platform policy; pass `false` to opt this scan out.
+  A burst is state-changing: each one is logged and recorded in the
+  target-mutation ledger. With it off the burst tool is not offered
+  and probing stays strictly sequential.
 - Remote scans take no `git_urls`, `uploads`, `git_credential_id`,
   `sca`, `infra`, or `secrets` — those belong to the other modes (the
   `zeroquarry` entrypoint covers source and binary). Project
