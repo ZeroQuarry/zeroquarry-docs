@@ -34,11 +34,10 @@ substitute a different package.
 ## Layer 2 — ZeroQuarry scan verification
 
 Source scans CAN include hallucinated-dependency detection, but it is a
-paid-tier capability that runs only when the scan asks for it: the
-`unresolved_deps` stage is off by default, gated behind the
-`allow_ai_threat_detection` plan capability, and neither free nor OSS
-plans carry it. When it runs, the SCA stage collects package names
-referenced by a repository's *source imports* (Python,
+capability that runs only when the scan asks for it: the
+`unresolved_deps` stage is off by default, gated behind a plan capability,
+and neither free nor OSS plans carry it. When it runs, the SCA stage
+collects package names referenced by a repository's *source imports* (Python,
 JavaScript/TypeScript, Rust — not just manifests, since a hallucinated
 name typically appears in an import and in no manifest), resolves each
 against the authoritative public registry (PyPI, npm, crates.io), and
@@ -64,11 +63,11 @@ wants a security read on it.
 - If the repository was scanned before, prefer the REST API's delta
   dispatch (`auto_delta`) or a schedule for the re-scan.
 - Report suspected packages with their evidence and confidence intact,
-  referencing finding ids.
+  referencing finding IDs.
 - A clean result is point-in-time evidence: registry verdicts are
   TTL-cached, so a name registered after the scan does not re-check until
   the cache expires. For ongoing coverage set up a schedule (the
-  `automation` skill) instead of relying on one-off re-scans.
+  `automation` skill).
 - Detection covers source scans only (not binary artifacts) and only the
   three ecosystems above today; other languages still get SCA/CVE
   coverage but not name-existence checking. Say so when it matters.
@@ -79,7 +78,5 @@ wants a security read on it.
   layer 1 (you do it directly); if the user wants ZeroQuarry
   verification, that means a scan of the repository that uses the
   package — confirm scope first.
-- The entrypoint ground rules apply: authorization, credentials never
-  enter the conversation, faithful reporting.
 - For general dependency hygiene — pinning, lockfiles, provenance — see
   the `security-hygiene` skill.

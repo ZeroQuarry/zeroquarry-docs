@@ -97,6 +97,7 @@ module.exports = {
                 "skills/outdated-dependencies",
                 "skills/slopsquatting",
                 "skills/security-hygiene",
+                "skills/block-ai-attackers",
                 "skills/automation",
                 "skills/rest-api",
                 "skills/compliance-policy",

@@ -30,8 +30,7 @@ This is the skill's own text, as the server serves it.
 
 ZeroQuarry just came online for this user — possibly created by their
 very first sign-in. Your job: get them to a first useful result,
-usually a completed scan with findings they can act on, and set up as
-little else as possible until they ask for it.
+usually a completed scan with findings they can act on.
 
 ## 1. Confirm what's here
 
@@ -42,17 +41,14 @@ little else as possible until they ask for it.
   tier is public-repositories-only with a small monthly run allowance;
   a trial has 30 days and a wider license. Tell the user which one
   they're on and what it means (a trial becomes read-only at expiry;
-  the OSS tier doesn't expire). If the user is an open-source
-  maintainer on a trial and wants the OSS tier, the switch happens at
-  signup on the website (`/register/open-source`) — not in-session.
+  the OSS tier doesn't expire).
 - A billing block on `get_account` means the plan is billed per
   project: each project adds its monthly price to the bill, counted at
   the peak of the plan's monthly period (it renews on the day the plan
-  started, not on the first of the month). Say what a new project will cost before
-  `create_project`, and use an existing project when one already fits.
+  started). Use an existing project when one already fits.
 - If `get_account`'s usage carries `security_runs_billed_past_cap_cents`,
   security runs past the monthly allowance are billed at that price
-  instead of refused — say so when a scan would cross the allowance.
+  instead of refused.
 
 ## 2. First scan
 
@@ -94,8 +90,9 @@ little else as possible until they ask for it.
   explicit request (`set_sdlc_practices`, `set_skill_slot`,
   `set_skill_enabled`).
 - **Compliance** (only when the user raises SOC 2, ISO 27001, an audit,
-  or their security policy): the `compliance-policy` skill sets up the
-  org's agent policy from here and checks the team follows it.
+  or their security policy): the `compliance-policy` skill turns the
+  company's own policy documents into skills for its agents, sets up the
+  values to check, and checks that the team follows them.
 
 ## 4. Where the numbers live
 
@@ -104,6 +101,5 @@ little else as possible until they ask for it.
   account's run-unit entitlement.
 - Plans and billing live in the ZeroQuarry console — when the trial is
   ending or the user asks about tiers, link them to
-  [the console billing page](https://console.zeroquarry.com/account/billing)
-  rather than improvising. When the trial ends the account winds down
-  read-only; reports remain downloadable.
+  [the console billing page](https://console.zeroquarry.com/account/billing).
+  When the trial ends the account winds down read-only.

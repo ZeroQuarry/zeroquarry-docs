@@ -127,9 +127,8 @@ the result's next message says which).
   `cvss_vector`, and `human_state` (with a `human_state_label`).
 - `get_finding` pulls one finding's full detail — the evidence the
   triage rests on: the platform's own verification signals
-  (`vendor_verdict`, `rebuttal_result`, `retraction_reason`,
-  `deployment_feasible` / `deployment_status`) alongside the
-  description and references.
+  (`vendor_verdict`, `rebuttal_result`, `retraction_reason`)
+  alongside the description and references.
 - `get_poc_artifact` reads a finding's proof-of-concept artifact text
   when one was generated (`poc_path` on the finding says so); it
   returns the artifact text with a `truncated` flag at the size cap.
@@ -185,8 +184,8 @@ is a REST and schedule feature, not a `create_scan` parameter:
   account covers the same git URL set (order-independent; `path_scope`
   and `git_ref` are part of the match), the server dispatches a
   change-only re-scan (`update_diff`); the response carries
-  `dispatch: "delta"` and `parent_scan_id`. If the pull against the
-  parent's checkout fails it falls back to a fresh scan, and if nothing
+  `dispatch: "delta"` and `parent_scan_id`. If the changed files are not
+  known it falls back to a full scan, and if nothing
   changed it still returns a fresh scan_id (a full `update` without a
   diff scope) — so the caller always gets a trackable scan.
 - **Schedules:** a schedule attached to a scan lineage (the
