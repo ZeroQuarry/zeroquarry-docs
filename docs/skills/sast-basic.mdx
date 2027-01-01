@@ -28,32 +28,28 @@ This is the skill's own text, as the server serves it.
 
 # Basic passes: cheap, scoped security checks
 
-A basic pass is a capped-cost source scan for the moments a full
+A basic pass is a limited source scan for the moments a full
 assessment is more than the question needs: before pushing a branch,
 after AI-generated code landed, or as a first look at an unfamiliar
-repository. The price is fixed and known before launch — no stage
-metering surprises. Both flavors run the same deterministic detectors
+repository. Both flavors run the same deterministic detectors
 (SAST rules, secret detection, dependency advisories, infrastructure
 detection); they differ in what verifies the output.
 
 ## Choose the depth
 
-| Flavor | What runs | Cost |
+| Flavor | What runs |
 | --- | --- | --- |
-| `deterministic` | Static detectors only — no LLM analysis stages (the one LLM touch is the closing executive summary) | 1 security run |
-| `verified` | The detectors plus the LLM verification spine: coordinator research, triage, and the adversarial vendor review where the plan licenses it; no POC artifacts | 2 security runs |
+| `deterministic` | Static detectors only — no LLM analysis stages (the one LLM touch is the closing executive summary) |
+| `verified` | The detectors plus the LLM verification spine: coordinator research, triage, and the adversarial vendor review where the plan licenses it; no POC artifacts |
 
-- `deterministic` findings are **unverified**: the detectors' output is
-  promoted verbatim. Locations are exact; exploitability is
-  unassessed. Expect noise — a rule match is a lead, not a
-  vulnerability. Say this plainly in every summary.
+- `deterministic` findings are **unverified**. Locations are exact;
+  exploitability is unassessed. Expect noise — a rule match is a lead,
+  not a vulnerability.
 - `verified` findings carry the platform's normal verification spine,
-  but POC generation is deliberately not part of the product, on any
-  tier. Where the plan does not license adversarial review, verified
-  runs coordinator + triage and still costs 2.
-- Both flavors are available on every tier — the account's monthly
+  but POC generation is deliberately not part of this scan type.
+- Both flavors are available on every account — the account's monthly
   security-run allowance is the limiter. A 402 naming the allowance is
-  a plan boundary: relay it, never route around it.
+  a plan boundary: relay it to the user.
 - A basic pass is always a fresh full scan: there is no delta fast
   path for it, and a rescan of its lineage is a normal (non-basic)
   scan.
@@ -75,8 +71,7 @@ detection); they differ in what verifies the output.
    by design: a SAST rule match lands at medium or below (the engine's
    own label and confidence are in the description), while secret
    detections promote at high and an SCA advisory uses the advisory's
-   CVSS vector when OSV published one. Never inflate an unverified
-   finding, and never soften a verified one.
+   CVSS vector when OSV published one.
 5. Work the verdicts the normal way: propose, get the user's
    confirmation, record with `record_finding_verdict`. Adjudication is
    the user's call here exactly as on a full scan.
@@ -103,5 +98,5 @@ detection); they differ in what verifies the output.
 - Credentials never enter the conversation; private repositories are
   configured out-of-band exactly as the `zeroquarry` entrypoint
   documents (`check_repo_access` → user platform step → re-check).
-- Findings are claims until verified; keep finding ids in every
+- Findings are claims until verified; keep finding IDs in every
   summary so the user can act on them.

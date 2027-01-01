@@ -1,16 +1,17 @@
 ---
 name: compliance-policy
-description: Use when the user mentions SOC 2, ISO 27001, an audit, an auditor, a security questionnaire, or their engineering or security policy — "we need SOC 2", "set up our security policy", "do we follow our own policy?", "what remediation deadlines should we commit to?". Walks the in-harness setup of the org's agent policy (framework, suggested values or their own, one reviewed approval) and how ZeroQuarry checks adherence and seals the evidence.
+description: Use when the user mentions SOC 2, ISO 27001, an audit, an auditor, a security questionnaire, or their engineering or security policy — "we need SOC 2", "set up our security policy", "make our agents follow our policies", "do we follow our own policy?", "what remediation deadlines should we commit to?". Walks the in-harness setup (framework, skills written from the company's own policy documents, suggested values or their own, each approved by the user) and how ZeroQuarry checks adherence and seals the evidence.
 ---
 
 # Compliance policy setup and adherence
 
 Auditors mostly test one thing: does the organization follow **its own
-written policy**? ZeroQuarry turns the engineering part of that policy
-into typed values it serves to every agent on the account, checks
-whether the team actually follows them, and seals the answer as
-evidence. All of it happens from here; the console is only an optional
-review surface.
+written policy**? ZeroQuarry helps with that in 2 ways. It writes
+skills from the company's own policy documents, so that every agent on
+the account works the way the company says it does. And it takes the few
+values that it can verify, checks whether the team actually follows
+them, and seals the answer as evidence. All of it happens from here; the
+user needs the console only to upload documents, and can review there.
 
 Only offer this when compliance is in play: the user raised it, or the
 task is audit or policy work. Never interrupt unrelated work with it.
@@ -19,9 +20,9 @@ task is audit or policy work. Never interrupt unrelated work with it.
 
 - **The user decides; you propose.** Drafts are never served. Approval
   changes the standing instructions of every agent on the account, so
-  call `approve_agent_policy` only after you showed the user the
-  `preview_agent_policy` result and they explicitly approved it. Never
-  approve, or select a framework, on your own initiative.
+  call `approve_agent_policy` or `approve_policy_skills` only after the
+  user could read all of what they approve and explicitly approved it.
+  Never approve, or select a framework, on your own initiative.
 - **Signed-in owners and admins only.** Drafting, previewing, approving
   and selecting a framework are refused for API keys and for members.
   If a call is refused for that reason, relay it: the user connects
@@ -55,9 +56,50 @@ list must then name only the new one. If the result says the skill is
 not served, an owner or admin disabled it on the skills page; relay
 that rather than retrying.
 
-## 3. Values: theirs or suggested
+## 3. Their policy documents
 
-Ask whether they already have a written policy with numbers in it.
+Ask whether they have written policies: how they develop, give access,
+back up, handle a breach, work with vendors. Ones that started from a
+template count. Without any, go on with the values.
+
+1. **Upload.** `list_policy_documents` returns `upload_page`. Give the
+   user that link: they sign in and choose the files, or one zip. Never
+   pass a file as a tool argument, and never ask for an API key. They
+   need not sort the pile first, but should leave out files with
+   personal data, such as contracts and HR records.
+2. **Choose.** When they say that they are done, call
+   `list_policy_documents`. While `ready_to_confirm` is false because
+   files are queued, wait half a minute before you call it again. If
+   `total` is 0, do not repeat it: somebody may have decided already
+   (`confirmed: true` lists those), or the page refused the upload, or
+   the user signed in to another account there. Ask what the page said.
+   Then show every file with its problems. The user says which are their
+   current policies; call `confirm_policy_documents` with their choice.
+   The text of the others is deleted.
+3. **Draft.** Say that an agent will now read the documents with the
+   account's model, and that it takes about 10 minutes. If they agree,
+   call `draft_policy_skills`. You can set the values meanwhile.
+4. **Review.** `get_policy_skills` has the draft. Ask its questions one
+   at a time, with the recommended choice first. Then show the skills
+   and the always-loaded text, or give the link in `review_page`. A
+   skill may be incomplete or a little wrong: say so, and let them
+   correct it in their own words. Send their `answers`, with the
+   `draft_id`, and all changes in one call of `draft_policy_skills`:
+   until then the skills follow the recommended choices. That takes
+   some minutes and makes a new draft with a new digest, so show what
+   changed.
+5. **Approve.** On the user's explicit approval, `approve_policy_skills`
+   with the digest of what they read. Agents get the skills from their
+   next session.
+
+Skills tell agents how to work. They are not evidence that the team
+does, which is what the values and checks below are for.
+
+## 4. Values: theirs or suggested
+
+Ask whether their written policies have numbers in them. If skills were
+drafted from documents, look there first and let the user confirm what
+you found.
 
 - **They do:** ask for the numbers that ZeroQuarry can check and put
   them in a draft with `save_agent_policy_draft`: remediation windows
@@ -77,7 +119,7 @@ Ask whether they already have a written policy with numbers in it.
 Suggest only what the team can meet: a published window they miss is an
 audit exception, not a sign of rigor.
 
-## 4. Review and approve
+## 5. Review and approve the values
 
 1. `preview_agent_policy` shows the obligations index agents will
    receive, every value with its source, and any problems that block
@@ -92,7 +134,7 @@ instruction file from `get_agent_policy` (its `instruction_file`) into
 the repository's `AGENTS.md` or `CLAUDE.md`, so agents without a
 ZeroQuarry connection follow the same policy.
 
-## 5. Check adherence and keep the evidence
+## 6. Check adherence and keep the evidence
 
 `run_policy_check` checks the team against the approved policy and
 seals the result:

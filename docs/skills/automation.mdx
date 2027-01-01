@@ -28,23 +28,20 @@ This is the skill's own text, as the server serves it.
 
 # Recurring scans and integrations
 
-Two halves with different ownership. Schedules are API-driven — you can
-manage them directly. Integrations are configured in the ZeroQuarry
-console because they involve third-party consents and secrets — you guide
-the user and verify the outcome; you never click for them.
+Schedules are API-driven — you can manage them directly. Integrations are
+configured in the ZeroQuarry console because they involve third-party
+consents and secrets — you guide the user and verify the outcome.
 
 Before proposing any of it, check `get_account`: binary and remote
 scans, auto-fix, and disclosure tracking are tier-gated, and a trial's
 recurring schedule keeps spending run units after the trial walls the
-account into read-only — surface that clock when recommending cadence.
+account into read-only.
 
 ## Scheduled (recurring) scans
 
 A schedule attaches to a scan *lineage* — the original scan plus its
 future re-scans. Source/git and remote lineages can be scheduled;
-binary and upload-only scans can't. Every real re-scan consumes
-security run units — agree the cadence with the user before creating
-anything.
+binary and upload-only scans can't.
 
 **Source/git lineages.** Each fire runs a change check where the code
 lives — a runner asks each git remote what its HEAD points at now (same
@@ -84,7 +81,7 @@ lineage.
 - `DELETE /v1/scans/{scan_id}/schedule` — clear the schedule entirely;
   `PUT` with `enabled: false` pauses it while keeping the settings.
 
-Any scan id from the lineage works. Creating or changing a schedule
+Any scan ID from the lineage works. Creating or changing a schedule
 requires scan-launch permission on the project (a key scoped
 `read` + `scans:write` suffices). After writing, read it back with GET
 and confirm the effective schedule to the user. Endpoint details: the
@@ -92,10 +89,10 @@ and confirm the effective schedule to the user. Endpoint details: the
 
 ## CI scanning (GitHub Actions)
 
-The console's Account → API keys page (owner/admin) mints an account
-machine key and offers a prebuilt `zeroquarry.yml` workflow: add the key
-as the `ZEROQUARRY_API_KEY` repository secret, commit the workflow, and
-pushes plus a schedule trigger scan automatically (incremental delta by
+The console's [Account → API keys page](https://console.zeroquarry.com/account/api-keys)
+mints an account machine key and offers a prebuilt `zeroquarry.yml` workflow:
+add the key as the `ZEROQUARRY_API_KEY` repository secret, commit the workflow,
+and pushes plus a schedule trigger scan automatically (incremental delta by
 default). From any other CI system, `POST /v1/scans` with a `zq_` key
 scoped `read` + `scans:write` and `auto_delta: true` gives the same
 incremental behavior. Prefer a scoped personal key where the CI system
@@ -128,27 +125,16 @@ credentials (above) is still the lighter path.
 ## Team integrations (human in the console)
 
 Slack notifications, Jira, ServiceNow, Linear, and email triage are
-configured under Account → Integrations in the console
-(`/account/integrations`, then each integration's page). Each page
-collects what it needs — webhook URLs, API tokens, OAuth consents.
-Those values are secrets: the user enters them in the console; they
-never pass through chat or tool arguments.
+configured under [Account → Integrations in the console](https://console.zeroquarry.com/account/integrations).
+Each page collects what it needs — webhook URLs, API tokens, OAuth consents.
 
 Your part:
 
 1. Recommend based on the user's actual stack. If their issue tracker is
    already Jira or Linear, deep-link mode needs no credentials — start
    there.
-2. Walk them to the right page
-   (`/account/integrations/slack`, `…/jira`, `…/servicenow`, `…/linear`,
-   `…/email-triage`) and let them complete the consent/secret steps.
+2. Walk them to the right page (https://console.zeroquarry.com/account/integrations/{slack|jira|servicenow|linear|email-triage})
+   and let them complete the consent/secret steps.
 3. Verify the loop end-to-end afterwards: after the next scan completes,
    ask the user to confirm the notification or ticket landed, and check
    the scan's state yourself with `get_scan`.
-
-## Ground rules
-
-Never create a recurring schedule the user didn't ask for. Never
-accept integration secrets in chat.
-Only configure schedules and integrations for accounts the user
-administers.

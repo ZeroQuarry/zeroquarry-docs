@@ -30,12 +30,11 @@ This is the skill's own text, as the server serves it.
 
 Every completed scan feeds a control-plane registry of pinned packages
 and runtime pins mined from the source tree. A daily background sweep
-batch-matches every distinct pinned (ecosystem, name, version) tuple
-against osv.dev, and a fast lane polls the CISA Known Exploited
-Vulnerabilities catalog several times a day so actively-exploited
-advisories surface within hours instead of waiting for the daily pass.
-`get_dependency_watch` is the free read over that cache: it answers
-"am I using a known-vulnerable pinned version?" instantly, without
+batch-matches every distinct pinned (ecosystem, name, version) tuple, and
+a fast lane polls a Known Exploited Vulnerabilities catalog several times
+a day so actively-exploited advisories surface within hours instead of waiting
+for the daily pass. `get_dependency_watch` is a free read over that cache: it
+answers "am I using a known-vulnerable pinned version?" instantly, without
 launching anything.
 
 ## What the read is and is not
@@ -71,7 +70,7 @@ The response has three parts:
   the total), the KEV-match total, per-escalation-class and
   per-ecosystem breakdowns, and the freshness fields below.
 - **Advisories** — ordered critical, then elevated, then standard,
-  newest-discovered first within a class. Each carries the OSV id and
+  newest-discovered first within a class. Each carries the OSV ID and
   CVE aliases, the package name and version with its manifest path, a
   severity label and escalation class, its `state`, the KEV flag, the
   noise-gate evidence, its `fix_state`, and — for library advisories
@@ -83,11 +82,7 @@ The response has three parts:
   auto-approve), the platform ceiling (`max_level`), and the codes of
   any unmet preconditions (`blockers` — plan gating, no git target,
   private-runner execution, a missing or non-github remote, or the
-  repo's skip-review setting being off). These are the same reasons
-  the console's Automation tab renders when it disables a level, so an
-  agent can answer "why can't I turn on auto-validation here?" without
-  opening the console. A lineage with no advisories on the page has no
-  entry.
+  repo's skip-review setting being off).
 - **With `include_inventory: true`** — the pinned-package inventory:
   packages (ecosystem, name, version, manifest path, license,
   first/last seen) and runtime pins (component, version spec, source
@@ -121,10 +116,9 @@ The answer is a cache read, and the summary says how fresh:
   on the next tick, so an error here means the current answer is
   aging; frame it that way.
 
-KEV matches ride the fast lane: a newly published CISA KEV entry is
-matched against the registry within hours and lands as a
-critical-class advisory, so exploited-vulnerability news does not wait
-for the daily pass.
+A newly published CISA KEV entry is matched against the registry within
+hours and lands as a critical-class advisory, so exploited-vulnerability
+news does not wait for the daily pass.
 
 ## The fix path
 
@@ -157,18 +151,17 @@ be retried on the next delta), or `none` (looked; nothing has happened
 yet — a fresh attempt is fine). `fix_state` is null where there is no
 resolvable bump identity at all: runtime advisories (the fix is an
 image rebuild) and lineages whose remote is not github.com. Report
-`declined` faithfully — it is the platform deferring to a human
-decision, not a failure to retry around.
+`declined` — it is the platform deferring to a human decision.
 
 **Runtime advisories:** the `remediation` string is null for runtime
 advisories (the Bitnami rows) — there is no manifest to textually
 bump. The fix is rebuilding the image on the `fixed_version` runtime.
 
 There is no automatic lockfile rewrite on this path: the bump happens
-in the user's tree, by them or by you as an ordinary edit, and the
-re-scan then proves it. Patch generation and auto-fix PRs are
-scan-driven features, not part of the dependency-watch read — for
-turning a finding into a patch or a PR, see the `rest-api` skill.
+in the user's tree, by them or by you as an ordinary edit. Patch
+generation and auto-fix PRs are scan-driven features, not part of the
+dependency-watch read — for turning a finding into a patch or a PR, see
+the `rest-api` skill.
 
 ## Recurring coverage
 
