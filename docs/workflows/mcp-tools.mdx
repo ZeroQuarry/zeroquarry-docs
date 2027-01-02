@@ -4,8 +4,8 @@ title: MCP tools
 sidebar_position: 1
 ---
 
-The server publishes 21 tools in its core catalog, and up to three more
-depending on the client and the account. A client discovers them through
+The server publishes a core catalog of tools, and two more for clients that
+cannot read the skills pack natively. A client discovers them through
 `tools/list`, and every tool ships its own JSON Schema, so a capable client can
 call them without being told they exist.
 
@@ -33,31 +33,28 @@ found, and so do its findings and its report.
 | `get_report` | Render a scan's report as markdown. |
 | `search` | Full-text search across the account. |
 | `get_account` | Read the account's tier, entitlements, usage, and trial clock. |
+| `get_started` | Get the onboarding questions, and a first-scan plan for a new account. |
+| `save_onboarding_answers` | Save the user's answers and get the next step. |
 | `get_dependency_watch` | Read known-vulnerable pinned versions. |
 | `list_webhooks` | List outbound delivery webhooks. |
 | `create_webhook` | Register an outbound delivery webhook. |
 | `delete_webhook` | Delete a webhook registration. |
 | `list_webhook_deliveries` | Read a webhook's delivery log. |
 
-Three more tools are callable but not always advertised:
+Two more tools are callable but not always advertised:
 
 | Tool | What it does | When it is advertised |
 | --- | --- | --- |
 | `list_skills` | List the skills pack: each skill's name, description, `skill://` URI, and supporting files. | Only for clients that did *not* declare the SEP-2640 Skills extension. |
 | `load_skill` | Load one skill's `SKILL.md`, or one of its supporting files. | Same as `list_skills`. |
-| `get_started` | A tailored setup-and-first-scan plan for the account. | Only while the account has never run a scan. |
 
-The advertisement rules exist so the catalog stays small. A modern client that
+The advertisement rule exists so the catalog stays small. A modern client that
 declared the Skills extension reads the pack through the native skills surface
 instead of through two fallback tools, so the fallback tools would be dead
-weight in its catalog. `get_started` is noise on an account that has already
-scanned, so it drops out of the catalog once the account has run its first
-scan.
+weight in its catalog.
 
-Omission from the catalog is not a refusal. `tools/call` accepts every one of
-these from any client era and any account state, because a client may be
-holding a catalog it cached before the omission. An onboarded account calling
-`get_started` gets a short "already onboarded" pointer instead of a plan.
+Omission from the catalog is not a refusal. `tools/call` accepts both from any
+client era, because a client may be holding a catalog it cached earlier.
 
 The catalog is per-request and marked `cacheScope: private`, so a
 state-varying catalog stays inside the MCP caching contract.
@@ -348,16 +345,57 @@ through the native skills surface. See
 
 ## Getting started
 
-`get_started` takes no arguments and returns a tailored setup-and-first-scan
-plan for the account: what to ask the user, how to launch and follow the
-first scan, the tier limits that apply, and where the depth lives in the
-skills pack. The plan is composed server-side, so it reflects the account's
-real tier and real state rather than anything the model supplied.
+`get_started` takes no arguments and changes nothing. It returns:
 
-The server advertises the tool only while the account has never run a scan.
-After that it drops out of the catalog but stays callable, answering a short
-"already onboarded" pointer, because a client may be holding a catalog it
-cached before onboarding finished.
+- **`onboarding`** — the questions to ask the user, with their choices.
+  `ask_now` says whether the agent should raise them, and `saved` holds what
+  the user has already answered.
+- **`stage`** — `new_account` until the account has run its first scan, then
+  `onboarded`. A new account also gets a first-scan plan: how to launch and
+  follow the scan, the tier limits that apply, and where the depth lives in the
+  skills pack. An onboarded account gets a list of things to do next.
+
+The server composes the result from the account's real tier and state, not from
+anything the model supplied. The tool stays in the catalog after the first scan,
+so it also answers "what else can I do?". Only the line in the connection
+instructions that points a new account at it goes away.
+
+If the user arrives with a task, the agent is told to do that first and offer
+the questions afterwards.
+
+### Save the answers
+
+`save_onboarding_answers` takes `role`, `goal`, or both — or `skip: true` on its
+own when the user would rather not say. It accepts only the values below and
+stores no free text.
+
+| `role` | The user says | Workflow mode it sets |
+| --- | --- | --- |
+| `developer` | I build software | Vibe coder |
+| `security_team` | I look after security at my company | AppSec triage |
+| `pentester` | I test systems for clients | Security research |
+| `business` | I run the business or handle compliance | Guided scan |
+| `open_source` | I maintain an open source project | Guided scan |
+
+| `goal` | The user wants to | Where it leads |
+| --- | --- | --- |
+| `scan` | Scan something | The `onboarding` skill. A pentester whose plan includes remote scans starts with `remote-scan`. |
+| `protect_development` | Protect how we build software | The practices the team's agents follow, and the `security-hygiene` skill. |
+| `policies_compliance` | Bring our policies, or prepare for an audit | The `compliance-policy` skill. |
+| `dependencies` | Check our dependencies | The `outdated-dependencies` skill. |
+| `explore` | Just look around | A short summary of what the plan includes. |
+
+Saving a goal returns a `next_step` with what to do and the skill to load. It
+names only skills the account is served. For the two goals about practices and
+policies, it also says whether to offer policy document upload, which takes an
+account owner or admin who is signed in rather than using an API key.
+
+The answers belong to the user, not the account, so each person on a team is
+asked once. Skipping is remembered too, and the user can still answer later.
+
+**A role is a preference and never grants access.** Answering "I test systems for
+clients" does not authorize testing a target: a
+[remote scan](/scans/remote-targets) still needs its own authorization.
 
 ## Webhooks
 

@@ -155,11 +155,17 @@ check.
 A sign-in that just worked on a **brand-new account** is not proved by an empty
 result there: the first sign-in creates the account together with a default
 project, so `list_projects` already returns one item. The reliable signal is
-the `get_started` tool itself. The server advertises it only until the account
-has run its first scan, and it returns a tailored plan for this account — what
-to ask the user, how to launch and follow the first scan, the tier limits that
-apply, and where the depth lives in the skills pack. The plan is composed
-server-side from the account's real tier and state.
+`get_started`: it returns `stage: new_account` until the account has run its
+first scan, together with a first-scan plan composed from the account's real
+tier and state.
+
+`get_started` also gives the agent two questions to ask you: what kind of work
+you do, and what you want to do first. The agent saves your answers with
+`save_onboarding_answers` and goes to the skill that fits. The kind of work you
+do sets your [workflow mode](/getting-started/workflow-modes), so the console
+does not ask you again. If you start with a task, such as "scan this
+repository", the agent does that first. You can also skip the questions. See
+[Getting started](/workflows/mcp-tools#getting-started) for every choice.
 
 If you picked the **Vibe coder** workflow mode, the console's MCP server page
 walks a human through the same steps: the setup command for each client, what
@@ -189,13 +195,13 @@ The tool surface mirrors the console's core loop:
 | `get_dependency_watch` | Read known-vulnerable pinned versions across the account or one project. |
 | `list_webhooks`, `create_webhook`, `delete_webhook`, `list_webhook_deliveries` | Manage outbound scan delivery. |
 | `list_skills`, `load_skill` | Reach the skills pack from a client without the native skills surface. |
-| `get_started` | Get a setup-and-first-scan plan for a new account. |
+| `get_started` | Get the onboarding questions, and a first-scan plan for a new account. |
+| `save_onboarding_answers` | Save what the user answered and get the next step. |
 
-Three of these are conditional, and an agent should not be surprised by their
+Two of these are conditional, and an agent should not be surprised by their
 absence. `list_skills` and `load_skill` are advertised only to clients that did
 not declare the MCP Skills extension; a modern client reads the pack natively
-instead. `get_started` is advertised only until the account has run its first
-scan. All three stay callable either way, because a client may be holding a
+instead. Both stay callable either way, because a client may be holding a
 catalog it cached earlier.
 
 Each tool's arguments are documented in [MCP tools](/workflows/mcp-tools).
