@@ -1,12 +1,12 @@
 ---
 title: onboarding
 sidebar_label: onboarding
-description: "Use when the account has not run a scan yet (the server is advertising the get_started tool), or the user asks to get started, set up ZeroQuarry, connect their repositories, or run"
+description: "Use when the account has not run a scan yet, or the user asks to get started, asks what else they can do, set up ZeroQuarry, connect their repositories, or run their first scan. Wa"
 ---
 
 # The `onboarding` skill
 
-Use when the account has not run a scan yet (the server is advertising the get_started tool), or the user asks to get started, set up ZeroQuarry, connect their repositories, or run their first scan. Walks connectivity, project and first-scan setup, tier limits and cost, and points at the right next steps (credentials, recurring scans, team delivery).
+Use when the account has not run a scan yet, or the user asks to get started, asks what else they can do, set up ZeroQuarry, connect their repositories, or run their first scan. Walks the two onboarding questions, connectivity, project and first-scan setup, tier limits and cost, and points at the right next steps (credentials, recurring scans, team delivery).
 
 ## How to get it
 
@@ -29,14 +29,34 @@ This is the skill's own text, as the server serves it.
 # Getting started with ZeroQuarry
 
 ZeroQuarry just came online for this user — possibly created by their
-very first sign-in. Your job: get them to a first useful result,
-usually a completed scan with findings they can act on.
+very first sign-in. Your job: find out what they came for, get them to
+a first useful result, and set up as little else as possible until they
+ask for it.
 
-## 1. Confirm what's here
+## 1. Ask what they came for
 
-- `get_started` — while the account has never run a scan, the server
-  advertises this tool; it returns the tailored first-scan plan. Its
-  presence in the tool list is the brand-new-account signal.
+If the user already gave you a task, do it now and come back to this
+afterwards.
+
+Call `get_started`. Its `onboarding` block has up to two questions: what
+kind of work they do, and what they want to do first. When `ask_now` is
+true, ask them together in one message and in your own words. When it is
+false, they have already answered or skipped, so don't raise it again.
+
+Save what they say with `save_onboarding_answers` and follow the
+`next_step` it returns, which names the skill to load. Save only what the
+user told you, never a guess. If they would rather not answer, save
+`skip: true` and carry on.
+
+The role only sets defaults. It never grants access, and "I test systems
+for clients" does not authorize testing a target.
+
+The rest of this skill is for a first scan.
+
+## 2. Confirm what's here
+
+- `get_started` returns `stage: new_account` and a first-scan plan while
+  the account has never run a scan.
 - `get_account` — check the tier before promising anything: the OSS
   tier is public-repositories-only with a small monthly run allowance;
   a trial has 30 days and a wider license. Tell the user which one
@@ -50,7 +70,7 @@ usually a completed scan with findings they can act on.
   security runs past the monthly allowance are billed at that price
   instead of refused.
 
-## 2. First scan
+## 3. First scan
 
 1. Ask what they want checked (a repository URL is the usual answer)
    and which stages they care about. A sensible default: source scan
@@ -66,7 +86,7 @@ usually a completed scan with findings they can act on.
    `get_report`. Report severity and confidence faithfully and
    reference finding IDs.
 
-## 3. Offer the obvious next steps (don't do them unprompted)
+## 4. Offer the obvious next steps (don't do them unprompted)
 
 - **Private repositories:** scan credentials are configured
   out-of-band. When a scan fails for lack of access, the error names
@@ -90,11 +110,12 @@ usually a completed scan with findings they can act on.
   explicit request (`set_sdlc_practices`, `set_skill_slot`,
   `set_skill_enabled`).
 - **Compliance** (only when the user raises SOC 2, ISO 27001, an audit,
-  or their security policy): the `compliance-policy` skill turns the
+  or their security policy, or chose that goal): the `compliance-policy`
+  skill turns the
   company's own policy documents into skills for its agents, sets up the
   values to check, and checks that the team follows them.
 
-## 4. Where the numbers live
+## 5. Where the numbers live
 
 - Per-scan cost: `GET /v1/reports/{scan_id}/usage` (the `rest-api`
   skill) breaks down per-model/per-agent LLM usage and shows the
